@@ -76,6 +76,41 @@ namespace Pigsty.Helpers
             return clean;
         }
 
+        public static string GetSafeExportPath(string destinationDirectory, string originalFileName)
+        {
+            string fullDir = Path.GetFullPath(destinationDirectory);
+            if (!Directory.Exists(fullDir))
+            {
+                Directory.CreateDirectory(fullDir);
+            }
+
+            string safeFileName = SanitizeFileName(originalFileName);
+            string targetPath = Path.Combine(fullDir, safeFileName);
+
+            if (File.Exists(targetPath))
+            {
+                string nameWithoutExt = Path.GetFileNameWithoutExtension(safeFileName);
+                string ext = Path.GetExtension(safeFileName);
+
+                int counter = 1;
+                while (File.Exists(targetPath) && counter < 10000)
+                {
+                    targetPath = Path.Combine(fullDir, string.Format("{0} ({1}){2}", nameWithoutExt, counter, ext));
+                    counter++;
+                }
+            }
+
+            // Defense-in-depth: confirm resulting path stays strictly inside fullDir
+            string resolvedTarget = Path.GetFullPath(targetPath);
+            string dirPrefix = fullDir.EndsWith("\\", StringComparison.Ordinal) ? fullDir : fullDir + "\\";
+            if (!resolvedTarget.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Resolved export path escapes destination directory.");
+            }
+
+            return resolvedTarget;
+        }
+
         public static bool IsValidDestinationDirectory(string destinationDirectory)
         {
             if (string.IsNullOrWhiteSpace(destinationDirectory)) return false;
@@ -97,20 +132,15 @@ namespace Pigsty.Helpers
             if (string.IsNullOrWhiteSpace(item.Name)) return false;
 
             string dir = (item.DirectoryPath ?? "").Replace('/', '\\').Trim();
-
-            if (string.IsNullOrEmpty(dir) || dir == @"\" ||
-                string.Equals(dir, @"\Internal shared storage", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(dir, @"\SD card", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(dir) || dir == @"\")
             {
-                // Wait: files directly inside the root of Internal shared storage have DirectoryPath == "\Internal shared storage".
-                // We DO want to allow deleting a user file (like a stray .apk or .log) in root storage,
-                // as long as item.IsFolder == false and item.Name is not a system folder name!
-                if (string.Equals(item.Name, "Android", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(item.Name, "system", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                return !string.IsNullOrEmpty(dir) && dir != @"\";
+                return false;
+            }
+
+            if (string.Equals(item.Name, "Android", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.Name, "system", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
             }
 
             foreach (string protectedPath in ProtectedSystemPaths)

@@ -3,22 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Pigsty"
         Icon="app.ico"
-        Height="700" Width="1100" MinHeight="560" MinWidth="860"
+        Height="680" Width="1080" MinHeight="520" MinWidth="820"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgDarkBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}">
+        Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        SourceInitialized="MainWindow_SourceInitialized"
+        Closed="MainWindow_Closed"
+        PreviewKeyDown="MainWindow_PreviewKeyDown">
 
-    <Window.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="UI/Styles.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </Window.Resources>
-
-    <Grid>
+    <Grid x:Name="RootLayoutGrid" AllowDrop="True" DragEnter="Window_DragEnter" Drop="Window_Drop">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="44" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="26" />
@@ -37,45 +36,58 @@
 
                 <!-- Brand -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="#232938" CornerRadius="6" Width="28" Height="28" Margin="0,0,8,0">
-                        <TextBlock Text="🐽" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Background="#1E2534" BorderBrush="#2C3548" BorderThickness="1"
+                            CornerRadius="6" Width="26" Height="26" Margin="0,0,9,0">
+                        <Path Data="{StaticResource IconBrand}" Fill="{StaticResource PhotosBrush}"
+                              Width="15" Height="15" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="Pigsty" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock Text="Pigsty" FontSize="14.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Controls -->
+                <!-- Header Controls -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource TextMutedBrush}"
                              VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Disconnected" />
 
                     <ComboBox x:Name="DeviceComboBox" Style="{StaticResource CleanComboBoxStyle}"
-                              Width="200" Height="28" Margin="0,0,8,0" Visibility="Collapsed"
+                              Width="190" Height="28" Margin="0,0,8,0" Visibility="Collapsed"
                               SelectionChanged="DeviceComboBox_SelectionChanged" />
 
-                    <Button x:Name="RefreshDevicesButton" Content="↻ Scan"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Height="28" Margin="0,0,6,0" Click="RefreshDevicesButton_Click" />
+                    <Button x:Name="RefreshDevicesButton" Style="{StaticResource SecondaryButtonStyle}"
+                            Height="28" Padding="10,0" Margin="0,0,6,0" ToolTip="Scan (F5)"
+                            Click="RefreshDevicesButton_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconScan}" Fill="{StaticResource TextSecondaryBrush}"
+                                  Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Scan" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
-                    <Button x:Name="AboutButton" Content="?" ToolTip="About"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Width="28" Height="28" Padding="0" Click="AboutButton_Click" />
+                    <Button x:Name="AboutButton" Style="{StaticResource SecondaryButtonStyle}"
+                            Width="28" Height="28" Padding="0" ToolTip="About"
+                            Click="AboutButton_Click">
+                        <Path Data="{StaticResource IconInfo}" Fill="{StaticResource TextMutedBrush}"
+                              Width="13" Height="13" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- STORAGE BAR -->
+        <!-- COMPACT STORAGE BAR (Visible only when unlocked device is connected) -->
         <Border x:Name="StorageOverviewPanel" Grid.Row="1" Visibility="Collapsed"
-                Background="{StaticResource PanelAltBrush}"
+                Background="{StaticResource PanelDarkBrush}"
                 BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,0,1"
-                Padding="16,10">
+                Padding="16,9,16,11">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid Grid.Row="0" Margin="0,0,0,7">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -83,291 +95,278 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="DeviceTitleText" Text="Device"
-                                   FontSize="13" FontWeight="SemiBold" Margin="0,0,8,0" />
+                                   FontSize="12.5" FontWeight="SemiBold" Margin="0,0,8,0" />
                         <TextBlock x:Name="StorageVolumeText" Text=""
-                                   FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="StorageCapacityText" Text="0 B"
-                                   FontSize="12" FontWeight="SemiBold" Margin="0,0,8,0" />
+                                   FontSize="12" FontWeight="SemiBold" Margin="0,0,6,0" />
                         <TextBlock x:Name="LegendFreeText" Text=""
                                    FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
 
-                <!-- Proportional Bar -->
-                <Border Grid.Row="1" Height="8" Background="{StaticResource FreeSpaceBrush}"
-                        CornerRadius="4" ClipToBounds="True" Margin="0,0,0,8">
+                <!-- Proportional Storage Bar (hover segments for breakdown) -->
+                <Border Grid.Row="1" Height="7" Background="{StaticResource FreeSpaceBrush}"
+                        CornerRadius="3.5" ClipToBounds="True">
                     <Grid x:Name="StorageBarGrid">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="ColPhotos" Width="1*" />
-                            <ColumnDefinition x:Name="ColVideos" Width="1*" />
-                            <ColumnDefinition x:Name="ColAudio" Width="1*" />
-                            <ColumnDefinition x:Name="ColDocs" Width="1*" />
-                            <ColumnDefinition x:Name="ColApks" Width="1*" />
-                            <ColumnDefinition x:Name="ColDownloads" Width="1*" />
-                            <ColumnDefinition x:Name="ColArchives" Width="1*" />
-                            <ColumnDefinition x:Name="ColOther" Width="1*" />
-                            <ColumnDefinition x:Name="ColFree" Width="10*" />
+                            <ColumnDefinition x:Name="ColPhotos" Width="0*" />
+                            <ColumnDefinition x:Name="ColVideos" Width="0*" />
+                            <ColumnDefinition x:Name="ColAudio" Width="0*" />
+                            <ColumnDefinition x:Name="ColDocs" Width="0*" />
+                            <ColumnDefinition x:Name="ColApks" Width="0*" />
+                            <ColumnDefinition x:Name="ColArchives" Width="0*" />
+                            <ColumnDefinition x:Name="ColOther" Width="0*" />
+                            <ColumnDefinition x:Name="ColFree" Width="100*" />
                         </Grid.ColumnDefinitions>
 
-                        <Rectangle Grid.Column="0" Fill="{StaticResource PhotosBrush}" ToolTip="Photos" />
-                        <Rectangle Grid.Column="1" Fill="{StaticResource VideosBrush}" ToolTip="Videos" />
-                        <Rectangle Grid.Column="2" Fill="{StaticResource AudioBrush}" ToolTip="Audio" />
-                        <Rectangle Grid.Column="3" Fill="{StaticResource DocsBrush}" ToolTip="Docs" />
-                        <Rectangle Grid.Column="4" Fill="{StaticResource ApksBrush}" ToolTip="APKs" />
-                        <Rectangle Grid.Column="5" Fill="{StaticResource DownloadsBrush}" ToolTip="Downloads" />
-                        <Rectangle Grid.Column="6" Fill="{StaticResource ArchivesBrush}" ToolTip="Archives" />
-                        <Rectangle Grid.Column="7" Fill="{StaticResource OtherBrush}" ToolTip="Other" />
-                        <Rectangle Grid.Column="8" Fill="{StaticResource FreeSpaceBrush}" ToolTip="Free" />
+                        <Rectangle x:Name="SegPhotos" Grid.Column="0" Fill="{StaticResource PhotosBrush}" ToolTip="Photos" />
+                        <Rectangle x:Name="SegVideos" Grid.Column="1" Fill="{StaticResource VideosBrush}" ToolTip="Videos" />
+                        <Rectangle x:Name="SegAudio" Grid.Column="2" Fill="{StaticResource AudioBrush}" ToolTip="Audio" />
+                        <Rectangle x:Name="SegDocs" Grid.Column="3" Fill="{StaticResource DocsBrush}" ToolTip="Docs" />
+                        <Rectangle x:Name="SegApks" Grid.Column="4" Fill="{StaticResource ApksBrush}" ToolTip="APKs" />
+                        <Rectangle x:Name="SegArchives" Grid.Column="5" Fill="{StaticResource ArchivesBrush}" ToolTip="Archives" />
+                        <Rectangle x:Name="SegOther" Grid.Column="6" Fill="{StaticResource OtherBrush}" ToolTip="Other" />
+                        <Rectangle x:Name="SegFree" Grid.Column="7" Fill="{StaticResource FreeSpaceBrush}" ToolTip="Free" />
                     </Grid>
                 </Border>
-
-                <!-- Compact Legend -->
-                <WrapPanel Grid.Row="2" Orientation="Horizontal">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource PhotosBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Photos " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendPhotosText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource VideosBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Videos " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendVideosText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource AudioBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Audio " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendAudioText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource DocsBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Docs " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendDocsText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource ApksBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="APKs " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendApksText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource DownloadsBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Downloads " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendDownloadsText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" Fill="{StaticResource ArchivesBrush}" Margin="0,0,5,0" />
-                        <TextBlock Text="Archives " FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock x:Name="LegendArchivesText" Text="0 B" FontSize="11" FontWeight="Medium" />
-                    </StackPanel>
-                </WrapPanel>
             </Grid>
         </Border>
 
-        <!-- MAIN WORKSPACE -->
+        <!-- BODY AREA -->
         <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="185" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
 
-            <!-- SIDEBAR -->
-            <Border Grid.Column="0" Background="{StaticResource PanelDarkBrush}"
-                    BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="8,10">
-                        <ListBox x:Name="CategoryListBox" Background="Transparent" BorderThickness="0"
-                                 SelectionChanged="CategoryListBox_SelectionChanged">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="10,7" />
-                                    <Setter Property="Margin" Value="0,1" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="5"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#222734" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#25324E" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
+            <!-- FULL-CANVAS EMPTY / LOCKED DEVICE STATE (no dead sidebar clutter) -->
+            <Grid x:Name="NoDeviceOverlay" Visibility="Visible" Background="{StaticResource BgDarkBrush}">
+                <Border Width="270" Background="{StaticResource PanelDarkBrush}"
+                        BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="28,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="52" Height="52" CornerRadius="26" Background="#1D2230"
+                                BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1"
+                                HorizontalAlignment="Center" Margin="0,0,0,14">
+                            <Path Data="{StaticResource IconPhone}" Fill="{StaticResource PhotosBrush}"
+                                  Width="24" Height="24" Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="NoDeviceTitleText" Text="No device"
+                                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <TextBlock x:Name="NoDeviceHintText" Text="USB • File Transfer"
+                                   FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,18" />
 
-                            <ListBoxItem Tag="Overview" IsSelected="True">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📊" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Overview" FontWeight="Medium" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Photos">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📸" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Photos" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="PhotosBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Videos">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="🎬" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Videos" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="VideosBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Audio">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="🎵" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Audio" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="AudioBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Documents">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📄" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Docs" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="DocsBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Apks">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📦" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="APKs" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="ApksBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Downloads">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📥" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Downloads" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="DownloadsBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="Archives">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="🗃️" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Archives" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="ArchivesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="LargeFiles">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="⚠️" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="Large" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LargeFilesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource DangerBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-
-                            <ListBoxItem Tag="AllFiles">
-                                <Grid Width="148">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="📁" FontSize="13" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="All" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="AllFilesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                </Grid>
-                            </ListBoxItem>
-                        </ListBox>
+                        <Button x:Name="OverlayScanButton" Style="{StaticResource PrimaryButtonStyle}"
+                                Width="116" Height="32" HorizontalAlignment="Center" Click="RefreshDevicesButton_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconScan}" Fill="#FFFFFF"
+                                      Width="12" Height="12" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Scan" Foreground="#FFFFFF" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
-                </ScrollViewer>
-            </Border>
+                </Border>
+            </Grid>
 
-            <!-- CONTENT AREA -->
-            <Grid Grid.Column="1" Background="{StaticResource BgDarkBrush}">
+            <!-- CONNECTED WORKSPACE (Sidebar + Content) -->
+            <Grid x:Name="WorkspaceGrid" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <!-- NO DEVICE OVERLAY -->
-                <Grid x:Name="NoDeviceOverlay" Visibility="Visible" Background="{StaticResource BgDarkBrush}">
-                    <Border Width="280" Background="{StaticResource PanelDarkBrush}"
-                            BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1"
-                            CornerRadius="8" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="📱" FontSize="32" HorizontalAlignment="Center" Margin="0,0,0,10" />
-                            <TextBlock Text="Connect Android via USB (MTP)"
-                                       FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}"
-                                       HorizontalAlignment="Center" Margin="0,0,0,16" />
+                <!-- SIDEBAR (Zero horizontal scrollbar, stretched items, crisp vector icons) -->
+                <Border Grid.Column="0" Background="{StaticResource PanelDarkBrush}"
+                        BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,1,0">
+                    <ListBox x:Name="CategoryListBox"
+                             Background="Transparent" BorderThickness="0"
+                             Padding="8,10"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             SelectionChanged="CategoryListBox_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="10,7" />
+                                <Setter Property="Margin" Value="0,1" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="5"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Stretch" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource PanelAltBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#212F4C" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
 
-                            <Button Content="↻ Scan" Style="{StaticResource PrimaryButtonStyle}"
-                                    Width="110" Height="30" HorizontalAlignment="Center" Click="RefreshDevicesButton_Click" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                        <ListBoxItem Tag="Overview" IsSelected="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconOverview}" Fill="{StaticResource AccentBlueBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Overview" FontWeight="Medium" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
 
-                <!-- DASHBOARD VIEW -->
-                <ScrollViewer x:Name="DashboardView" Visibility="Collapsed" Padding="18">
-                    <StackPanel>
-                        <!-- 4 Interactive Stat Cards -->
-                        <Grid Margin="0,0,0,16">
+                        <ListBoxItem Tag="Photos">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconPhoto}" Fill="{StaticResource PhotosBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Photos" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PhotosBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Videos">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconVideo}" Fill="{StaticResource VideosBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Videos" VerticalAlignment="Center" />
+                                <TextBlock x:Name="VideosBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Audio">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconAudio}" Fill="{StaticResource AudioBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Audio" VerticalAlignment="Center" />
+                                <TextBlock x:Name="AudioBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Documents">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconDoc}" Fill="{StaticResource DocsBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Docs" VerticalAlignment="Center" />
+                                <TextBlock x:Name="DocsBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Apks">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconApk}" Fill="{StaticResource ApksBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="APKs" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ApksBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Downloads">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconDownload}" Fill="{StaticResource DownloadsBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Downloads" VerticalAlignment="Center" />
+                                <TextBlock x:Name="DownloadsBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="Archives">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconArchive}" Fill="{StaticResource ArchivesBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Archives" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ArchivesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="LargeFiles">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconLarge}" Fill="{StaticResource DangerBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Large" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LargeFilesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource DangerBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+
+                        <ListBoxItem Tag="AllFiles">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconFolder}" Fill="{StaticResource TextSecondaryBrush}"
+                                      Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="All" VerticalAlignment="Center" />
+                                <TextBlock x:Name="AllFilesBadge" Grid.Column="2" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ListBoxItem>
+                    </ListBox>
+                </Border>
+
+                <!-- RIGHT CONTENT -->
+                <Grid Grid.Column="1" Background="{StaticResource BgDarkBrush}">
+
+                    <!-- VIEW 1: OVERVIEW DASHBOARD (Clean Grid layout, no nested double scrollbars) -->
+                    <Grid x:Name="DashboardView" Visibility="Visible" Margin="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 4 Clickable Stat Cards -->
+                        <Grid Grid.Row="0" Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -380,10 +379,14 @@
                                     MouseLeftButtonUp="CardMedia_Click">
                                 <StackPanel>
                                     <Grid>
-                                        <TextBlock Text="📸 Media" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                                        <TextBlock x:Name="DashMediaCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconPhoto}" Fill="{StaticResource PhotosBrush}"
+                                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Media" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="DashMediaCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock x:Name="DashMediaSize" Text="0 B" FontSize="20" FontWeight="Bold" Foreground="{StaticResource PhotosBrush}" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="DashMediaSize" Text="0 B" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -392,10 +395,14 @@
                                     MouseLeftButtonUp="CardApks_Click">
                                 <StackPanel>
                                     <Grid>
-                                        <TextBlock Text="📦 APKs" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                                        <TextBlock x:Name="DashApksCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconApk}" Fill="{StaticResource ApksBrush}"
+                                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="APKs" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="DashApksCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock x:Name="DashApksSize" Text="0 B" FontSize="20" FontWeight="Bold" Foreground="{StaticResource ApksBrush}" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="DashApksSize" Text="0 B" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -404,10 +411,14 @@
                                     MouseLeftButtonUp="CardLarge_Click">
                                 <StackPanel>
                                     <Grid>
-                                        <TextBlock Text="⚠️ Large" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                                        <TextBlock x:Name="DashLargeCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconLarge}" Fill="{StaticResource DangerBrush}"
+                                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Large" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="DashLargeCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock x:Name="DashLargeSize" Text="0 B" FontSize="20" FontWeight="Bold" Foreground="{StaticResource DangerBrush}" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="DashLargeSize" Text="0 B" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -416,36 +427,49 @@
                                     MouseLeftButtonUp="CardDownloads_Click">
                                 <StackPanel>
                                     <Grid>
-                                        <TextBlock Text="📥 Downloads" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                                        <TextBlock x:Name="DashDownloadsCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconDownload}" Fill="{StaticResource DownloadsBrush}"
+                                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Downloads" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="DashDownloadsCount" Text="0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock x:Name="DashDownloadsSize" Text="0 B" FontSize="20" FontWeight="Bold" Foreground="{StaticResource DownloadsBrush}" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="DashDownloadsSize" Text="0 B" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
                         </Grid>
 
-                        <!-- Largest Files -->
-                        <Border Background="{StaticResource PanelDarkBrush}"
+                        <!-- Largest Files Table Card -->
+                        <Border Grid.Row="1" Background="{StaticResource PanelDarkBrush}"
                                 BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1"
-                                CornerRadius="6" Padding="14">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Largest"
-                                               FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="All →"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Padding="8,3" FontSize="11"
-                                            Click="CardLarge_Click" />
-                                </Grid>
+                                CornerRadius="6" ClipToBounds="True">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                                <DataGrid x:Name="TopFilesGrid" Style="{StaticResource ModernDataGridStyle}"
-                                          MaxHeight="340" IsReadOnly="True">
+                                <Border Grid.Row="0" BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,0,1" Padding="14,0">
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Largest"
+                                                   FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Content="All"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="10,3" FontSize="11.5"
+                                                Click="CardLarge_Click" />
+                                    </Grid>
+                                </Border>
+
+                                <DataGrid x:Name="TopFilesGrid" Grid.Row="1" Style="{StaticResource ModernDataGridStyle}"
+                                          Background="{StaticResource PanelDarkBrush}"
+                                          RowBackground="{StaticResource PanelDarkBrush}"
+                                          IsReadOnly="True">
                                     <DataGrid.ContextMenu>
-                                        <ContextMenu Background="{StaticResource PanelDarkBrush}">
+                                        <ContextMenu>
                                             <MenuItem Header="Export" Click="TopFileExport_Click" />
                                             <MenuItem Header="Delete" Click="TopFileDelete_Click" />
                                             <Separator />
@@ -454,116 +478,179 @@
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="" Binding="{Binding IconGlyph}" Width="34" />
-                                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" />
-                                        <DataGridTextColumn Header="Size" Binding="{Binding FormattedSize}" Width="90" />
-                                        <DataGridTextColumn Header="Path" Binding="{Binding DirectoryPath}" Width="2*" />
+                                        <DataGridTemplateColumn Width="34" CanUserSort="False">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}}"
+                                                          Fill="{Binding IconBrushKey, Converter={StaticResource ResourceLookup}}"
+                                                          Width="13" Height="13" Stretch="Uniform"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" ElementStyle="{StaticResource CellTextPrimary}" />
+                                        <DataGridTextColumn Header="Size" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="90" ElementStyle="{StaticResource CellTextSize}">
+                                            <DataGridTextColumn.HeaderStyle>
+                                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                                    <Setter Property="HorizontalContentAlignment" Value="Right" />
+                                                </Style>
+                                            </DataGridTextColumn.HeaderStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Path" Binding="{Binding DirectoryPath}" Width="2*" ElementStyle="{StaticResource CellTextMuted}" />
                                     </DataGrid.Columns>
                                 </DataGrid>
-                            </StackPanel>
+
+                                <TextBlock x:Name="TopFilesEmptyText" Grid.Row="1" Text="Empty"
+                                           FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="Collapsed" />
+                            </Grid>
                         </Border>
-                    </StackPanel>
-                </ScrollViewer>
+                    </Grid>
 
-                <!-- FILE LIST VIEW -->
-                <Grid x:Name="CategoryFileListView" Visibility="Collapsed"
-                      AllowDrop="True" DragEnter="CategoryFileListView_DragEnter" Drop="CategoryFileListView_Drop">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+                    <!-- VIEW 2: CATEGORY FILE LIST -->
+                    <Grid x:Name="CategoryFileListView" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="44" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <!-- Single Unified Toolbar -->
-                    <Border Grid.Row="0" Background="{StaticResource PanelDarkBrush}"
-                            BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,0,1"
-                            Padding="12,8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <!-- Clean Single-Row Toolbar (No redundant Select All / None buttons) -->
+                        <Border Grid.Row="0" Background="{StaticResource PanelDarkBrush}"
+                                BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,0,0,1"
+                                Padding="12,0">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <!-- Category Title & Badge -->
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                                <TextBlock x:Name="CategoryViewIcon" Text="📸" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="CategoryViewTitle" Text="Photos" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <Border Background="#232938" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
-                                    <TextBlock x:Name="CategoryViewCountSize" Text="0" FontSize="11" Foreground="{StaticResource AccentBlueBrush}" FontWeight="Medium" />
-                                </Border>
-                            </StackPanel>
+                                <!-- Category Label -->
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <Path x:Name="CategoryViewIconPath" Data="{StaticResource IconPhoto}"
+                                          Fill="{StaticResource PhotosBrush}" Width="14" Height="14" Stretch="Uniform"
+                                          Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="CategoryViewTitle" Text="Photos" FontSize="13.5" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Border Background="{StaticResource PanelAltBrush}" BorderBrush="{StaticResource BorderDarkBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="7,1.5" VerticalAlignment="Center">
+                                        <TextBlock x:Name="CategoryViewCountSize" Text="0" FontSize="11"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" FontWeight="Medium" />
+                                    </Border>
+                                </StackPanel>
 
-                            <!-- Action Buttons -->
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="ExportButton" Content="↓ Export" Style="{StaticResource PrimaryButtonStyle}"
-                                        Height="27" Margin="0,0,6,0" Click="ExportButton_Click" />
+                                <!-- Actions -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="ExportButton" Style="{StaticResource PrimaryButtonStyle}"
+                                            Height="27" Padding="10,0" Margin="0,0,6,0" Click="ExportButton_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconExport}" Fill="#FFFFFF"
+                                                  Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Export" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
 
-                                <Button x:Name="ImportButton" Content="↑ Import" Style="{StaticResource SecondaryButtonStyle}"
-                                        Height="27" Margin="0,0,6,0" Click="ImportButton_Click" />
+                                    <Button x:Name="ImportButton" Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="27" Padding="10,0" Margin="0,0,6,0" Click="ImportButton_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconImport}" Fill="{StaticResource TextSecondaryBrush}"
+                                                  Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Import" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
 
-                                <Button x:Name="DeleteButton" Content="✕ Delete" Style="{StaticResource DangerButtonStyle}"
-                                        Height="27" Margin="0,0,10,0" Click="DeleteButton_Click" />
+                                    <Button x:Name="DeleteButton" Style="{StaticResource DangerButtonStyle}"
+                                            Height="27" Padding="10,0" IsEnabled="False" Click="DeleteButton_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconDelete}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Delete" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                       FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
 
-                                <Border Width="1" Height="16" Background="{StaticResource BorderDarkBrush}" Margin="0,0,10,0" />
+                                <!-- Filter & Sort -->
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBoxStyle}"
+                                             Width="150" Height="27" Margin="0,0,6,0" TextChanged="SearchBox_TextChanged" />
 
-                                <Button x:Name="SelectAllButton" Content="✓ All" Style="{StaticResource SecondaryButtonStyle}"
-                                        Height="27" Margin="0,0,5,0" Click="SelectAllButton_Click" />
+                                    <ComboBox x:Name="SortComboBox" Style="{StaticResource CleanComboBoxStyle}"
+                                              Width="96" Height="27" SelectionChanged="SortComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Name" IsSelected="True" />
+                                        <ComboBoxItem Content="Size ↓" />
+                                        <ComboBoxItem Content="Size ↑" />
+                                        <ComboBoxItem Content="Newest" />
+                                        <ComboBoxItem Content="Oldest" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                                <Button x:Name="ClearSelectionButton" Content="✕ None" Style="{StaticResource SecondaryButtonStyle}"
-                                        Height="27" Click="ClearSelectionButton_Click" />
-                            </StackPanel>
+                        <!-- Files Table -->
+                        <DataGrid x:Name="FilesDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGridStyle}"
+                                  SelectionChanged="FilesDataGrid_SelectionChanged">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Export" Click="ExportButton_Click" />
+                                    <MenuItem Header="Delete" Click="DeleteButton_Click" />
+                                    <Separator />
+                                    <MenuItem Header="Copy Name" Click="CopyFileName_Click" />
+                                    <MenuItem Header="Copy Path" Click="CopyFilePath_Click" />
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="38" CanUserSort="False" CanUserResize="False">
+                                    <DataGridTemplateColumn.HeaderTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsThreeState="True"
+                                                      IsChecked="{Binding SelectAllState, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"
+                                                      Click="HeaderCheckBox_Click"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.HeaderTemplate>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                      Click="FileCheckBox_Click"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
 
-                            <!-- Filter & Sort -->
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBoxStyle}"
-                                         Width="150" Height="27" Margin="0,0,6,0" TextChanged="SearchBox_TextChanged" />
-
-                                <ComboBox x:Name="SortComboBox" Style="{StaticResource CleanComboBoxStyle}"
-                                          Width="100" Height="27" SelectionChanged="SortComboBox_SelectionChanged">
-                                    <ComboBoxItem Content="Name" IsSelected="True" />
-                                    <ComboBoxItem Content="Size ↓" />
-                                    <ComboBoxItem Content="Size ↑" />
-                                    <ComboBoxItem Content="Newest" />
-                                    <ComboBoxItem Content="Oldest" />
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Files DataGrid -->
-                    <DataGrid x:Name="FilesDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGridStyle}">
-                        <DataGrid.ContextMenu>
-                            <ContextMenu Background="{StaticResource PanelDarkBrush}">
-                                <MenuItem Header="Export" Click="ExportButton_Click" />
-                                <MenuItem Header="Delete" Click="DeleteButton_Click" />
-                                <Separator />
-                                <MenuItem Header="Copy Name" Click="CopyFileName_Click" />
-                                <MenuItem Header="Copy Path" Click="CopyFilePath_Click" />
-                            </ContextMenu>
-                        </DataGrid.ContextMenu>
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="36">
-                                <DataGridTemplateColumn.HeaderTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Click="HeaderCheckBox_Click" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.HeaderTemplate>
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
-                                                  Click="FileCheckBox_Click"
+                                <DataGridTemplateColumn Width="32" CanUserSort="False" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}}"
+                                                  Fill="{Binding IconBrushKey, Converter={StaticResource ResourceLookup}}"
+                                                  Width="13" Height="13" Stretch="Uniform"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="" Binding="{Binding IconGlyph}" Width="34" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="4*" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Size" Binding="{Binding FormattedSize}" Width="90" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Date" Binding="{Binding FormattedDate}" Width="125" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Path" Binding="{Binding DirectoryPath}" Width="3*" IsReadOnly="True" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="4*" IsReadOnly="True" ElementStyle="{StaticResource CellTextPrimary}" />
+
+                                <DataGridTextColumn Header="Size" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="90" IsReadOnly="True" ElementStyle="{StaticResource CellTextSize}">
+                                    <DataGridTextColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                            <Setter Property="HorizontalContentAlignment" Value="Right" />
+                                        </Style>
+                                    </DataGridTextColumn.HeaderStyle>
+                                </DataGridTextColumn>
+
+                                <DataGridTextColumn Header="Date" Binding="{Binding FormattedDate}" SortMemberPath="DateModified" Width="124" IsReadOnly="True" ElementStyle="{StaticResource CellTextMuted}" />
+                                <DataGridTextColumn Header="Path" Binding="{Binding DirectoryPath}" Width="3*" IsReadOnly="True" ElementStyle="{StaticResource CellTextMuted}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Empty Category / No Filter Matches State -->
+                        <TextBlock x:Name="EmptyListText" Grid.Row="1" Text="Empty"
+                                   FontSize="12.5" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="Collapsed" IsHitTestVisible="False" />
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>
@@ -571,7 +658,7 @@
         <!-- STATUS BAR -->
         <Border Grid.Row="3" Background="{StaticResource PanelDarkBrush}"
                 BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,1,0,0"
-                Padding="12,0">
+                Padding="14,0">
             <Grid VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -583,9 +670,9 @@
                            FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
 
                 <TextBlock x:Name="StatusBarSelectionText" Grid.Column="1" Text=""
-                           FontSize="11" Foreground="#93C5FD" FontWeight="Medium" Margin="14,0" />
+                           FontSize="11" Foreground="{StaticResource PhotosBrush}" FontWeight="Medium" Margin="14,0" />
 
-                <TextBlock Grid.Column="2" Text="v1.0.3"
+                <TextBlock Grid.Column="2" Text="v1.0.4"
                            FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
             </Grid>
         </Border>

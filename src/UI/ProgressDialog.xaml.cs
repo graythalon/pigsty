@@ -37,7 +37,7 @@ namespace Pigsty.UI
                 if (total > 0)
                 {
                     TaskProgressBar.Value = Math.Min(100, (current * 100) / total);
-                    StatusDetailBlock.Text = string.Format("{0} / {1} • {2}", current, total, currentItem);
+                    StatusDetailBlock.Text = string.Format("{0}/{1} • {2}", current, total, currentItem);
                 }
                 else
                 {

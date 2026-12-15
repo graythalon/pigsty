@@ -14,18 +14,42 @@ namespace Pigsty.Services
     {
         private static readonly HashSet<string> SkipFolderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".thumbnails", ".cache", "cache", ".trash", ".trashed", "Android/data", "Android/obb", ".nomedia", ".SystemConfig"
+            ".thumbnails", ".cache", "cache", ".trash", ".trashed", ".SystemConfig", "LOST.DIR"
+        };
+
+        private static readonly string[] ExcludedVirtualClsidFragments = new string[]
+        {
+            "{B4BFCC3A-", // Desktop
+            "{A8CDFF1C-", // Documents
+            "{374DE290-", // Downloads
+            "{1CF1260C-", // Music
+            "{3ADD1653-", // Pictures
+            "{A0953C92-", // Videos
+            "{0DB7E03F-", // 3D Objects
+            "{B2B4A4D1-", // Linux / WSL
+            "{018D5C66-", // OneDrive
+            "{645FF040-", // Recycle Bin
+            "{F02C1A0D-", // Network
+            "{26EE0668-", // Control Panel
+            "{031E4825-"  // Libraries
+        };
+
+        private static readonly string[] ExcludedVirtualNames = new string[]
+        {
+            "OneDrive", "Dropbox", "Google Drive", "iCloud", "Linux", "Network", "Control Panel", "Recycle Bin", "Home", "Gallery"
         };
 
         // Shell CopyHere flags:
-        // 4 = FOF_SILENT
-        // 16 = FOF_NOCONFIRMATION
-        // 512 = FOF_NOCONFIRMMKDIR
+        // 4    = FOF_SILENT
+        // 8    = FOF_RENAMEONCOLLISION (prevents silent data overwrite!)
+        // 16   = FOF_NOCONFIRMATION
+        // 512  = FOF_NOCONFIRMMKDIR
         // 1024 = FOF_NOERRORUI
-        private const int ShellCopyFlags = 4 | 16 | 512 | 1024;
+        private const int ShellCopyFlags = 4 | 8 | 16 | 512 | 1024;
 
         private readonly BlockingCollection<Action> _staQueue = new BlockingCollection<Action>();
         private readonly Thread _staThread;
+        private volatile bool _disposed;
 
         public ShellMtpDeviceService()
         {
@@ -40,39 +64,127 @@ namespace Pigsty.Services
 
         private void StaWorkerLoop()
         {
-            foreach (var work in _staQueue.GetConsumingEnumerable())
+            try
             {
-                try
+                foreach (var work in _staQueue.GetConsumingEnumerable())
                 {
-                    work();
+                    try
+                    {
+                        work();
+                    }
+                    catch
+                    {
+                    }
                 }
-                catch
-                {
-                }
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
 
         private Task<T> RunOnStaAsync<T>(Func<T> func)
         {
             var tcs = new TaskCompletionSource<T>();
-            _staQueue.Add(() =>
+            if (_disposed)
             {
-                try
+                tcs.TrySetResult(default(T));
+                return tcs.Task;
+            }
+
+            try
+            {
+                _staQueue.Add(() =>
                 {
-                    T result = func();
-                    tcs.TrySetResult(result);
-                }
-                catch (Exception ex)
-                {
-                    tcs.TrySetException(ex);
-                }
-            });
+                    try
+                    {
+                        T result = func();
+                        tcs.TrySetResult(result);
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetException(ex);
+                    }
+                });
+            }
+            catch (InvalidOperationException)
+            {
+                tcs.TrySetResult(default(T));
+            }
+
             return tcs.Task;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try
+            {
+                _staQueue.CompleteAdding();
+            }
+            catch
+            {
+            }
         }
 
         public Task<List<AndroidDevice>> DetectDevicesAsync()
         {
             return RunOnStaAsync(() => DetectDevicesInternal());
+        }
+
+        internal static bool IsPortableMtpItem(string name, string type, string path)
+        {
+            name = name ?? "";
+            type = type ?? "";
+            path = path ?? "";
+
+            // Exclude standard drive letters (C:\, D:\) and UNC network shares (\\server\share)
+            bool isDriveLetter = path.Length >= 2 && path[1] == ':' && (path.Length == 2 || path.Length == 3);
+            if (isDriveLetter) return false;
+
+            if (path.StartsWith(@"\\", StringComparison.Ordinal) &&
+                !path.StartsWith(@"\\?\usb", StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith(@"\\?\swd#wpdbusenum", StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith(@"\\?\wpdbusenum", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // Exclude known non-device Windows virtual namespace folders
+            foreach (string clsid in ExcludedVirtualClsidFragments)
+            {
+                if (path.IndexOf(clsid, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return false;
+                }
+            }
+
+            foreach (string excluded in ExcludedVirtualNames)
+            {
+                if (string.Equals(name.Trim(), excluded, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            // Definite Windows Portable Device (WPD / MTP) hardware paths
+            if (path.IndexOf(@"\\?\usb#", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                path.IndexOf("wpdbusenum", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            // Explicit Shell type matches for MTP / PTP devices
+            if (type.IndexOf("Portable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                type.IndexOf("Mobile", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                type.IndexOf("Phone", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                type.IndexOf("Digital Camera", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                type.IndexOf("Media Player", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private List<AndroidDevice> DetectDevicesInternal()
@@ -103,19 +215,7 @@ namespace Pigsty.Services
                         string type = Convert.ToString(item.Type) ?? "";
                         string name = Convert.ToString(item.Name) ?? "";
 
-                        bool isDriveLetter = path.Length >= 2 && path[1] == ':' && (path.Length == 2 || path.Length == 3);
-                        bool isPortable = !isDriveLetter && (
-                            type.IndexOf("Portable", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            type.IndexOf("Device", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            type.IndexOf("Phone", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            type.IndexOf("Camera", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            type.IndexOf("Media", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            path.IndexOf("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            path.StartsWith("::{", StringComparison.Ordinal) ||
-                            path.StartsWith(@"\\?\usb", StringComparison.OrdinalIgnoreCase)
-                        );
-
-                        if (isPortable)
+                        if (IsPortableMtpItem(name, type, path))
                         {
                             var device = new AndroidDevice
                             {
@@ -275,7 +375,8 @@ namespace Pigsty.Services
                         string itemName = Convert.ToString(item.Name) ?? "";
                         if (string.IsNullOrEmpty(itemName)) continue;
 
-                        if (itemName.StartsWith(".", StringComparison.Ordinal) && itemName != ".nomedia") continue;
+                        // Skip dotfiles and known cache/trash directories
+                        if (itemName.StartsWith(".", StringComparison.Ordinal)) continue;
                         if (SkipFolderNames.Contains(itemName)) continue;
 
                         bool isFolder = false;
@@ -287,8 +388,11 @@ namespace Pigsty.Services
 
                         if (isFolder)
                         {
-                            if (currentPath.IndexOf(@"\Android\data", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                currentPath.IndexOf(@"\Android\obb", StringComparison.OrdinalIgnoreCase) >= 0)
+                            string subPath = currentPath + @"\" + itemName;
+
+                            // Check protected Android app data paths BEFORE calling item.GetFolder
+                            if (subPath.IndexOf(@"\Android\data", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                subPath.IndexOf(@"\Android\obb", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
                                 continue;
                             }
@@ -298,10 +402,9 @@ namespace Pigsty.Services
                                 dynamic subFolder = item.GetFolder;
                                 if (subFolder != null)
                                 {
-                                    string subPath = currentPath + @"\" + itemName;
                                     if (progressCallback != null && (result.Count % 60 == 0))
                                     {
-                                        progressCallback(string.Format("Scanning {0}", itemName), 50);
+                                        progressCallback(string.Format("Scanning {0}...", itemName), 50);
                                     }
                                     ScanFolderRecursive(subFolder, subPath, depth + 1, maxDepth, result, progressCallback, isCancelled);
                                 }
@@ -344,6 +447,13 @@ namespace Pigsty.Services
                             }
                             catch { }
 
+                            string shellPath = null;
+                            try
+                            {
+                                shellPath = Convert.ToString(item.Path);
+                            }
+                            catch { }
+
                             var category = FileFormatHelper.DetermineCategory(itemName, currentPath);
 
                             var fileItem = new AndroidFileItem
@@ -356,7 +466,8 @@ namespace Pigsty.Services
                                 IsFolder = false,
                                 IsSelected = false,
                                 ShellItem = item,
-                                ParentFolder = folder
+                                ParentFolder = folder,
+                                ShellPath = shellPath
                             };
 
                             result.Add(fileItem);
@@ -379,12 +490,13 @@ namespace Pigsty.Services
             }
         }
 
-        public Task<int> ExportFilesAsync(List<AndroidFileItem> files, string destinationFolder, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
+        public Task<TransferResult> ExportFilesAsync(List<AndroidFileItem> files, string destinationFolder, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
         {
             return RunOnStaAsync(() =>
             {
-                if (files == null || files.Count == 0) return 0;
-                if (!PathSanitizer.IsValidDestinationDirectory(destinationFolder)) return 0;
+                var res = new TransferResult();
+                if (files == null || files.Count == 0) return res;
+                if (!PathSanitizer.IsValidDestinationDirectory(destinationFolder)) return res;
 
                 string fullDest = Path.GetFullPath(destinationFolder);
                 if (!Directory.Exists(fullDest))
@@ -393,19 +505,26 @@ namespace Pigsty.Services
                 }
 
                 Type shellType = Type.GetTypeFromProgID("Shell.Application");
-                if (shellType == null) return 0;
+                if (shellType == null) return res;
 
                 dynamic shell = Activator.CreateInstance(shellType);
                 dynamic dstFolder = shell.NameSpace(fullDest);
-                if (dstFolder == null) return 0;
+                if (dstFolder == null) return res;
 
-                int exportedCount = 0;
                 for (int i = 0; i < files.Count; i++)
                 {
-                    if (isCancelled != null && isCancelled()) break;
+                    if (isCancelled != null && isCancelled())
+                    {
+                        res.Cancelled = true;
+                        break;
+                    }
 
                     var file = files[i];
-                    if (file == null || file.ShellItem == null) continue;
+                    if (file == null || file.ShellItem == null)
+                    {
+                        res.FailedCount++;
+                        continue;
+                    }
 
                     string safeName = PathSanitizer.SanitizeFileName(file.Name);
                     if (progressCallback != null)
@@ -415,12 +534,46 @@ namespace Pigsty.Services
 
                     try
                     {
-                        dstFolder.CopyHere(file.ShellItem, ShellCopyFlags);
-                        exportedCount++;
-                        Thread.Sleep(50);
+                        if (!string.Equals(file.Name, safeName, StringComparison.Ordinal))
+                        {
+                            // Stage items with unsafe names inside a temporary subfolder on the same volume, then safely rename
+                            string stageDir = Path.Combine(fullDest, ".pigsty_" + Guid.NewGuid().ToString("N"));
+                            Directory.CreateDirectory(stageDir);
+                            try
+                            {
+                                dynamic stageFolder = shell.NameSpace(stageDir);
+                                stageFolder.CopyHere(file.ShellItem, ShellCopyFlags);
+                                Thread.Sleep(50);
+
+                                string[] stagedFiles = Directory.GetFiles(stageDir);
+                                if (stagedFiles.Length > 0)
+                                {
+                                    string safeTarget = PathSanitizer.GetSafeExportPath(fullDest, file.Name);
+                                    File.Move(stagedFiles[0], safeTarget);
+                                    res.SucceededCount++;
+                                    res.TotalBytes += file.SizeBytes > 0 ? file.SizeBytes : 0;
+                                }
+                                else
+                                {
+                                    res.FailedCount++;
+                                }
+                            }
+                            finally
+                            {
+                                try { Directory.Delete(stageDir, true); } catch { }
+                            }
+                        }
+                        else
+                        {
+                            dstFolder.CopyHere(file.ShellItem, ShellCopyFlags);
+                            res.SucceededCount++;
+                            res.TotalBytes += file.SizeBytes > 0 ? file.SizeBytes : 0;
+                            Thread.Sleep(45);
+                        }
                     }
                     catch (COMException ex)
                     {
+                        res.FailedCount++;
                         if (ex.ErrorCode == unchecked((int)0x80070015) || ex.ErrorCode == unchecked((int)0x800706BA))
                         {
                             break;
@@ -428,24 +581,26 @@ namespace Pigsty.Services
                     }
                     catch
                     {
+                        res.FailedCount++;
                     }
                 }
 
-                return exportedCount;
+                return res;
             });
         }
 
-        public Task<int> ImportFilesAsync(AndroidDevice device, List<string> sourceFilePaths, string targetFolderName, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
+        public Task<TransferResult> ImportFilesAsync(AndroidDevice device, List<string> sourceFilePaths, string targetFolderName, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
         {
             return RunOnStaAsync(() =>
             {
+                var res = new TransferResult();
                 if (device == null || device.StorageVolumes == null || device.StorageVolumes.Count == 0 || sourceFilePaths == null)
                 {
-                    return 0;
+                    return res;
                 }
 
                 dynamic primaryStorage = device.StorageVolumes[0].ShellFolder;
-                if (primaryStorage == null) return 0;
+                if (primaryStorage == null) return res;
 
                 dynamic targetFolder = null;
                 if (!string.IsNullOrEmpty(targetFolderName))
@@ -475,13 +630,20 @@ namespace Pigsty.Services
                     targetFolder = primaryStorage;
                 }
 
-                int importedCount = 0;
                 for (int i = 0; i < sourceFilePaths.Count; i++)
                 {
-                    if (isCancelled != null && isCancelled()) break;
+                    if (isCancelled != null && isCancelled())
+                    {
+                        res.Cancelled = true;
+                        break;
+                    }
 
                     string filePath = sourceFilePaths[i];
-                    if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) continue;
+                    if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+                    {
+                        res.FailedCount++;
+                        continue;
+                    }
 
                     string fileName = Path.GetFileName(filePath);
                     if (progressCallback != null)
@@ -491,12 +653,17 @@ namespace Pigsty.Services
 
                     try
                     {
+                        long len = 0;
+                        try { len = new FileInfo(filePath).Length; } catch { }
+
                         targetFolder.CopyHere(filePath, ShellCopyFlags);
-                        importedCount++;
-                        Thread.Sleep(60);
+                        res.SucceededCount++;
+                        res.TotalBytes += len;
+                        Thread.Sleep(55);
                     }
                     catch (COMException ex)
                     {
+                        res.FailedCount++;
                         if (ex.ErrorCode == unchecked((int)0x80070015) || ex.ErrorCode == unchecked((int)0x800706BA))
                         {
                             break;
@@ -504,29 +671,39 @@ namespace Pigsty.Services
                     }
                     catch
                     {
+                        res.FailedCount++;
                     }
                 }
 
-                return importedCount;
+                return res;
             });
         }
 
-        public Task<int> DeleteFilesAsync(List<AndroidFileItem> files, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
+        public Task<TransferResult> DeleteFilesAsync(List<AndroidFileItem> files, Action<int, int, string> progressCallback, Func<bool> isCancelled = null)
         {
             return RunOnStaAsync(() =>
             {
-                if (files == null || files.Count == 0) return 0;
+                var res = new TransferResult();
+                if (files == null || files.Count == 0) return res;
 
-                int deletedCount = 0;
                 for (int i = 0; i < files.Count; i++)
                 {
-                    if (isCancelled != null && isCancelled()) break;
+                    if (isCancelled != null && isCancelled())
+                    {
+                        res.Cancelled = true;
+                        break;
+                    }
 
                     var file = files[i];
-                    if (file == null || file.ShellItem == null) continue;
+                    if (file == null || file.ShellItem == null)
+                    {
+                        res.FailedCount++;
+                        continue;
+                    }
 
                     if (!PathSanitizer.IsSafeDeletionTarget(file))
                     {
+                        res.FailedCount++;
                         continue;
                     }
 
@@ -537,12 +714,36 @@ namespace Pigsty.Services
 
                     try
                     {
-                        file.ShellItem.InvokeVerb("delete");
-                        deletedCount++;
-                        Thread.Sleep(35);
+                        bool deleted = false;
+
+                        // Prefer silent IFileOperation to avoid per-file Windows Explorer confirmation popups
+                        if (!string.IsNullOrWhiteSpace(file.ShellPath))
+                        {
+                            deleted = NativeShellHelper.TrySilentDeleteByParsingPath(file.ShellPath);
+                        }
+
+                        // Fallback to Shell verb if WPD driver doesn't accept parsing path
+                        if (!deleted)
+                        {
+                            file.ShellItem.InvokeVerb("delete");
+                            deleted = true;
+                        }
+
+                        if (deleted)
+                        {
+                            res.SucceededCount++;
+                            res.TotalBytes += file.SizeBytes > 0 ? file.SizeBytes : 0;
+                        }
+                        else
+                        {
+                            res.FailedCount++;
+                        }
+
+                        Thread.Sleep(30);
                     }
                     catch (COMException ex)
                     {
+                        res.FailedCount++;
                         if (ex.ErrorCode == unchecked((int)0x80070015) || ex.ErrorCode == unchecked((int)0x800706BA))
                         {
                             break;
@@ -550,10 +751,11 @@ namespace Pigsty.Services
                     }
                     catch
                     {
+                        res.FailedCount++;
                     }
                 }
 
-                return deletedCount;
+                return res;
             });
         }
     }

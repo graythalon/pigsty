@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,7 +16,7 @@ using Pigsty.UI;
 
 namespace Pigsty
 {
-    public partial class MainWindow : Window
+    public partial class MainWindow : Window, INotifyPropertyChanged
     {
         private readonly IMtpDeviceService _mtpService;
 
@@ -27,6 +27,31 @@ namespace Pigsty
         private CategoryType _currentCategory;
         private bool _isInitialized;
         private bool _isPopulatingCombo;
+        private bool _isBusy;
+        private bool? _selectAllState = false;
+
+        public bool? SelectAllState
+        {
+            get { return _selectAllState; }
+            private set
+            {
+                if (_selectAllState != value)
+                {
+                    _selectAllState = value;
+                    OnPropertyChanged("SelectAllState");
+                }
+            }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        private void OnPropertyChanged(string propName)
+        {
+            var handler = PropertyChanged;
+            if (handler != null)
+            {
+                handler(this, new PropertyChangedEventArgs(propName));
+            }
+        }
 
         public MainWindow()
         {
@@ -34,7 +59,6 @@ namespace Pigsty
             _isInitialized = true;
 
             _mtpService = new ShellMtpDeviceService();
-
             _allDiscoveredFiles = new List<AndroidFileItem>();
             _currentCategoryFiles = new List<AndroidFileItem>();
             _currentCategory = CategoryType.Overview;
@@ -42,15 +66,41 @@ namespace Pigsty
             Loaded += MainWindow_Loaded;
         }
 
+        private void MainWindow_SourceInitialized(object sender, EventArgs e)
+        {
+            WindowChromeHelper.ApplyDarkTitleBar(this);
+        }
+
+        private void MainWindow_Closed(object sender, EventArgs e)
+        {
+            try
+            {
+                _mtpService.Dispose();
+            }
+            catch
+            {
+            }
+        }
+
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             await RefreshDevicesAsync();
         }
 
+        private void SetBusy(bool busy)
+        {
+            _isBusy = busy;
+            RefreshDevicesButton.IsEnabled = !busy;
+            OverlayScanButton.IsEnabled = !busy;
+            DeviceComboBox.IsEnabled = !busy;
+            UpdateActionButtons();
+        }
+
         public async Task RefreshDevicesAsync()
         {
+            if (_isBusy) return;
+            SetBusy(true);
             StatusBarStatusText.Text = "Scanning...";
-            RefreshDevicesButton.IsEnabled = false;
 
             try
             {
@@ -72,8 +122,18 @@ namespace Pigsty
                     _selectedDevice = realDevices[0];
                     _isPopulatingCombo = false;
 
-                    UpdateConnectionUI(true);
-                    await ScanSelectedDeviceAsync();
+                    if (_selectedDevice.IsLocked)
+                    {
+                        _allDiscoveredFiles.Clear();
+                        _currentCategoryFiles.Clear();
+                        UpdateConnectionUI(false, _selectedDevice.Name);
+                        StatusBarStatusText.Text = "Unlock phone • File Transfer";
+                    }
+                    else
+                    {
+                        UpdateConnectionUI(true, null);
+                        await ScanSelectedDeviceInternalAsync();
+                    }
                 }
                 else
                 {
@@ -81,8 +141,8 @@ namespace Pigsty
                     _selectedDevice = null;
                     _allDiscoveredFiles.Clear();
                     _currentCategoryFiles.Clear();
-                    UpdateConnectionUI(false);
-                    StatusBarStatusText.Text = "No device";
+                    UpdateConnectionUI(false, null);
+                    StatusBarStatusText.Text = "Ready";
                 }
             }
             catch (Exception ex)
@@ -92,15 +152,16 @@ namespace Pigsty
             }
             finally
             {
-                RefreshDevicesButton.IsEnabled = true;
+                SetBusy(false);
             }
         }
 
-        private void UpdateConnectionUI(bool isConnected)
+        private void UpdateConnectionUI(bool isConnected, string lockedDeviceName)
         {
             if (isConnected)
             {
                 NoDeviceOverlay.Visibility = Visibility.Collapsed;
+                WorkspaceGrid.Visibility = Visibility.Visible;
                 StorageOverviewPanel.Visibility = Visibility.Visible;
                 DeviceComboBox.Visibility = Visibility.Visible;
 
@@ -110,13 +171,25 @@ namespace Pigsty
             else
             {
                 NoDeviceOverlay.Visibility = Visibility.Visible;
+                WorkspaceGrid.Visibility = Visibility.Collapsed;
                 StorageOverviewPanel.Visibility = Visibility.Collapsed;
-                DashboardView.Visibility = Visibility.Collapsed;
-                CategoryFileListView.Visibility = Visibility.Collapsed;
-                DeviceComboBox.Visibility = Visibility.Collapsed;
 
-                StatusDot.Fill = (Brush)FindResource("TextMutedBrush");
-                StatusDot.ToolTip = "Disconnected";
+                if (!string.IsNullOrEmpty(lockedDeviceName))
+                {
+                    NoDeviceTitleText.Text = lockedDeviceName;
+                    NoDeviceHintText.Text = "Unlock • File Transfer";
+                    DeviceComboBox.Visibility = Visibility.Visible;
+                    StatusDot.Fill = (Brush)FindResource("ApksBrush");
+                    StatusDot.ToolTip = "Locked";
+                }
+                else
+                {
+                    NoDeviceTitleText.Text = "No device";
+                    NoDeviceHintText.Text = "USB • File Transfer";
+                    DeviceComboBox.Visibility = Visibility.Collapsed;
+                    StatusDot.Fill = (Brush)FindResource("TextMutedBrush");
+                    StatusDot.ToolTip = "Disconnected";
+                }
 
                 ResetSidebarBadges();
             }
@@ -134,11 +207,13 @@ namespace Pigsty
             LargeFilesBadge.Text = "0";
             AllFilesBadge.Text = "0";
             StatusBarSelectionText.Text = "";
+            SelectAllState = false;
+            UpdateActionButtons();
         }
 
-        private async Task ScanSelectedDeviceAsync()
+        private async Task ScanSelectedDeviceInternalAsync()
         {
-            if (_selectedDevice == null) return;
+            if (_selectedDevice == null || _selectedDevice.IsLocked) return;
 
             StatusBarStatusText.Text = "Indexing...";
 
@@ -158,7 +233,7 @@ namespace Pigsty
                 _allDiscoveredFiles = files ?? new List<AndroidFileItem>();
                 UpdateStorageOverview();
                 ApplyCategoryFilter();
-                StatusBarStatusText.Text = string.Format("{0} items • {1}",
+                StatusBarStatusText.Text = string.Format("{0} files • {1}",
                     _allDiscoveredFiles.Count, SizeFormatter.FormatBytes(_allDiscoveredFiles.Sum(f => f.SizeBytes)));
             }
             catch (Exception ex)
@@ -186,14 +261,6 @@ namespace Pigsty
             LargeFilesBadge.Text = stats.LargeFilesCount.ToString();
             AllFilesBadge.Text = stats.TotalFileCount.ToString();
 
-            LegendPhotosText.Text = SizeFormatter.FormatBytes(stats.PhotosSizeBytes);
-            LegendVideosText.Text = SizeFormatter.FormatBytes(stats.VideosSizeBytes);
-            LegendAudioText.Text = SizeFormatter.FormatBytes(stats.AudioSizeBytes);
-            LegendDocsText.Text = SizeFormatter.FormatBytes(stats.DocumentsSizeBytes);
-            LegendApksText.Text = SizeFormatter.FormatBytes(stats.ApksSizeBytes);
-            LegendDownloadsText.Text = SizeFormatter.FormatBytes(stats.DownloadsSizeBytes);
-            LegendArchivesText.Text = SizeFormatter.FormatBytes(stats.ArchivesSizeBytes);
-
             long totalCap = _selectedDevice.TotalSpaceBytes;
             long freeSpace = Math.Max(0, _selectedDevice.FreeSpaceBytes);
             long usedSpace = _selectedDevice.UsedSpaceBytes;
@@ -217,19 +284,21 @@ namespace Pigsty
                 StorageCapacityText.Text = string.Format("{0} / {1}",
                     SizeFormatter.FormatBytes(usedSpace),
                     SizeFormatter.FormatBytes(totalCap));
-                LegendFreeText.Text = string.Format("({0} free)", SizeFormatter.FormatBytes(freeSpace));
+                LegendFreeText.Text = string.Format("• {0} free", SizeFormatter.FormatBytes(freeSpace));
             }
 
-            double totalDouble = totalCap > 0 ? (double)totalCap : 1.0;
-            ColPhotos.Width = new GridLength(Math.Max(0.2, (stats.PhotosSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColVideos.Width = new GridLength(Math.Max(0.2, (stats.VideosSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColAudio.Width = new GridLength(Math.Max(0.2, (stats.AudioSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColDocs.Width = new GridLength(Math.Max(0.2, (stats.DocumentsSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColApks.Width = new GridLength(Math.Max(0.2, (stats.ApksSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColDownloads.Width = new GridLength(Math.Max(0.2, (stats.DownloadsSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColArchives.Width = new GridLength(Math.Max(0.2, (stats.ArchivesSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColOther.Width = new GridLength(Math.Max(0.2, (stats.OtherSizeBytes / totalDouble) * 100.0), GridUnitType.Star);
-            ColFree.Width = new GridLength(Math.Max(0.5, (freeSpace / totalDouble) * 100.0), GridUnitType.Star);
+            // Proportional bar: zero width for empty categories (no fake rainbow slivers), hover tooltip shows exact size
+            double denom = Math.Max(totalCap, stats.TotalSizeBytes + freeSpace);
+            if (denom <= 0) denom = 1.0;
+
+            SetSegment(ColPhotos, SegPhotos, "Photos", stats.PhotosSizeBytes, denom);
+            SetSegment(ColVideos, SegVideos, "Videos", stats.VideosSizeBytes, denom);
+            SetSegment(ColAudio, SegAudio, "Audio", stats.AudioSizeBytes, denom);
+            SetSegment(ColDocs, SegDocs, "Docs", stats.DocumentsSizeBytes, denom);
+            SetSegment(ColApks, SegApks, "APKs", stats.ApksSizeBytes, denom);
+            SetSegment(ColArchives, SegArchives, "Archives", stats.ArchivesSizeBytes, denom);
+            SetSegment(ColOther, SegOther, "Other", stats.OtherSizeBytes, denom);
+            SetSegment(ColFree, SegFree, "Free", freeSpace, denom);
 
             DashMediaSize.Text = SizeFormatter.FormatBytes(stats.PhotosSizeBytes + stats.VideosSizeBytes);
             DashMediaCount.Text = (stats.PhotosCount + stats.VideosCount).ToString();
@@ -249,6 +318,22 @@ namespace Pigsty
                 .Take(10)
                 .ToList();
             TopFilesGrid.ItemsSource = top10;
+            TopFilesEmptyText.Visibility = top10.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static void SetSegment(ColumnDefinition col, FrameworkElement rect, string label, long bytes, double denom)
+        {
+            if (bytes <= 0)
+            {
+                col.Width = new GridLength(0, GridUnitType.Star);
+                rect.ToolTip = null;
+            }
+            else
+            {
+                double pct = (bytes / denom) * 100.0;
+                col.Width = new GridLength(Math.Max(0.6, pct), GridUnitType.Star);
+                rect.ToolTip = string.Format("{0} • {1}", label, SizeFormatter.FormatBytes(bytes));
+            }
         }
 
         private void SelectCategoryByTag(string tagName)
@@ -290,17 +375,8 @@ namespace Pigsty
             var selectedItem = CategoryListBox.SelectedItem as ListBoxItem;
             if (selectedItem == null || selectedItem.Tag == null) return;
 
-            string tag = selectedItem.Tag.ToString();
             CategoryType cat;
-
-            if (Enum.TryParse(tag, out cat))
-            {
-                _currentCategory = cat;
-            }
-            else
-            {
-                _currentCategory = CategoryType.Overview;
-            }
+            _currentCategory = Enum.TryParse(selectedItem.Tag.ToString(), out cat) ? cat : CategoryType.Overview;
 
             ApplyCategoryFilter();
         }
@@ -308,7 +384,7 @@ namespace Pigsty
         private void ApplyCategoryFilter()
         {
             if (!_isInitialized || DashboardView == null || CategoryFileListView == null) return;
-            if (_selectedDevice == null) return;
+            if (_selectedDevice == null || _selectedDevice.IsLocked) return;
 
             if (_currentCategory == CategoryType.Overview)
             {
@@ -322,58 +398,63 @@ namespace Pigsty
             CategoryFileListView.Visibility = Visibility.Visible;
 
             IEnumerable<AndroidFileItem> filtered = _allDiscoveredFiles;
+            string iconKey = "IconFolder";
+            string brushKey = "TextSecondaryBrush";
 
             switch (_currentCategory)
             {
                 case CategoryType.Photos:
                     filtered = filtered.Where(f => f.Category == CategoryType.Photos);
-                    CategoryViewIcon.Text = "📸";
+                    iconKey = "IconPhoto"; brushKey = "PhotosBrush";
                     CategoryViewTitle.Text = "Photos";
                     break;
                 case CategoryType.Videos:
                     filtered = filtered.Where(f => f.Category == CategoryType.Videos);
-                    CategoryViewIcon.Text = "🎬";
+                    iconKey = "IconVideo"; brushKey = "VideosBrush";
                     CategoryViewTitle.Text = "Videos";
                     break;
                 case CategoryType.Audio:
                     filtered = filtered.Where(f => f.Category == CategoryType.Audio);
-                    CategoryViewIcon.Text = "🎵";
+                    iconKey = "IconAudio"; brushKey = "AudioBrush";
                     CategoryViewTitle.Text = "Audio";
                     break;
                 case CategoryType.Documents:
                     filtered = filtered.Where(f => f.Category == CategoryType.Documents);
-                    CategoryViewIcon.Text = "📄";
+                    iconKey = "IconDoc"; brushKey = "DocsBrush";
                     CategoryViewTitle.Text = "Docs";
                     break;
                 case CategoryType.Apks:
                     filtered = filtered.Where(f => f.Category == CategoryType.Apks);
-                    CategoryViewIcon.Text = "📦";
+                    iconKey = "IconApk"; brushKey = "ApksBrush";
                     CategoryViewTitle.Text = "APKs";
                     break;
                 case CategoryType.Downloads:
-                    filtered = filtered.Where(f => f.Category == CategoryType.Downloads ||
-                        (f.DirectoryPath != null && f.DirectoryPath.IndexOf("Download", StringComparison.OrdinalIgnoreCase) >= 0));
-                    CategoryViewIcon.Text = "📥";
+                    filtered = filtered.Where(f => f.Category == CategoryType.Downloads || FileFormatHelper.IsInDownloadsFolder(f.DirectoryPath));
+                    iconKey = "IconDownload"; brushKey = "DownloadsBrush";
                     CategoryViewTitle.Text = "Downloads";
                     break;
                 case CategoryType.Archives:
                     filtered = filtered.Where(f => f.Category == CategoryType.Archives);
-                    CategoryViewIcon.Text = "🗃️";
+                    iconKey = "IconArchive"; brushKey = "ArchivesBrush";
                     CategoryViewTitle.Text = "Archives";
                     break;
                 case CategoryType.LargeFiles:
                     filtered = filtered.Where(f => f.IsLargeFile);
-                    CategoryViewIcon.Text = "⚠️";
+                    iconKey = "IconLarge"; brushKey = "DangerBrush";
                     CategoryViewTitle.Text = "Large";
                     break;
                 case CategoryType.AllFiles:
                 default:
-                    CategoryViewIcon.Text = "📁";
+                    iconKey = "IconFolder"; brushKey = "TextSecondaryBrush";
                     CategoryViewTitle.Text = "All";
                     break;
             }
 
-            if (SearchBox != null && !string.IsNullOrWhiteSpace(SearchBox.Text))
+            CategoryViewIconPath.Data = (Geometry)FindResource(iconKey);
+            CategoryViewIconPath.Fill = (Brush)FindResource(brushKey);
+
+            bool hasSearch = SearchBox != null && !string.IsNullOrWhiteSpace(SearchBox.Text);
+            if (hasSearch)
             {
                 string query = SearchBox.Text.Trim();
                 filtered = filtered.Where(f =>
@@ -397,7 +478,7 @@ namespace Pigsty
                     filtered = filtered.OrderBy(f => f.DateModified ?? DateTime.MinValue);
                     break;
                 default:
-                    filtered = filtered.OrderBy(f => f.Name);
+                    filtered = filtered.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase);
                     break;
             }
 
@@ -407,21 +488,71 @@ namespace Pigsty
             long totalBytes = _currentCategoryFiles.Sum(f => f.SizeBytes);
             CategoryViewCountSize.Text = string.Format("{0} • {1}", _currentCategoryFiles.Count, SizeFormatter.FormatBytes(totalBytes));
 
+            if (_currentCategoryFiles.Count == 0)
+            {
+                EmptyListText.Text = hasSearch ? "No matches" : "Empty";
+                EmptyListText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                EmptyListText.Visibility = Visibility.Collapsed;
+            }
+
             UpdateSelectionStatus();
+        }
+
+        private List<AndroidFileItem> GetEffectiveSelectedFiles()
+        {
+            var checkedFiles = _currentCategoryFiles.Where(f => f.IsSelected).ToList();
+            if (checkedFiles.Count > 0) return checkedFiles;
+
+            if (FilesDataGrid != null && FilesDataGrid.SelectedItems.Count > 0)
+            {
+                return FilesDataGrid.SelectedItems.OfType<AndroidFileItem>().ToList();
+            }
+
+            return checkedFiles;
         }
 
         private void UpdateSelectionStatus()
         {
-            var selected = _currentCategoryFiles.Where(f => f.IsSelected).ToList();
-            if (selected.Count > 0)
+            int total = _currentCategoryFiles.Count;
+            var checkedItems = _currentCategoryFiles.Where(f => f.IsSelected).ToList();
+
+            if (total == 0 || checkedItems.Count == 0)
             {
-                long selectedBytes = selected.Sum(f => f.SizeBytes);
-                StatusBarSelectionText.Text = string.Format("{0} selected ({1})", selected.Count, SizeFormatter.FormatBytes(selectedBytes));
+                SelectAllState = false;
+            }
+            else if (checkedItems.Count == total)
+            {
+                SelectAllState = true;
+            }
+            else
+            {
+                SelectAllState = null;
+            }
+
+            var effective = GetEffectiveSelectedFiles();
+            if (effective.Count > 0)
+            {
+                long selectedBytes = effective.Sum(f => f.SizeBytes);
+                StatusBarSelectionText.Text = string.Format("{0} • {1}", effective.Count, SizeFormatter.FormatBytes(selectedBytes));
             }
             else
             {
                 StatusBarSelectionText.Text = "";
             }
+
+            UpdateActionButtons();
+        }
+
+        private void UpdateActionButtons()
+        {
+            if (DeleteButton == null || ExportButton == null) return;
+            var effective = GetEffectiveSelectedFiles();
+            DeleteButton.IsEnabled = !_isBusy && effective.Count > 0;
+            ExportButton.IsEnabled = !_isBusy && _currentCategoryFiles.Count > 0;
+            ImportButton.IsEnabled = !_isBusy && _selectedDevice != null && !_selectedDevice.IsLocked;
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -436,6 +567,12 @@ namespace Pigsty
             ApplyCategoryFilter();
         }
 
+        private void FilesDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isInitialized) return;
+            UpdateSelectionStatus();
+        }
+
         private void FileCheckBox_Click(object sender, RoutedEventArgs e)
         {
             UpdateSelectionStatus();
@@ -443,59 +580,99 @@ namespace Pigsty
 
         private void HeaderCheckBox_Click(object sender, RoutedEventArgs e)
         {
-            var cb = sender as CheckBox;
-            bool check = cb != null && cb.IsChecked.HasValue && cb.IsChecked.Value;
-
+            bool targetState = SelectAllState != true;
             foreach (var item in _currentCategoryFiles)
             {
-                item.IsSelected = check;
+                item.IsSelected = targetState;
             }
             UpdateSelectionStatus();
         }
 
-        private void SelectAllButton_Click(object sender, RoutedEventArgs e)
+        private async void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            foreach (var item in _currentCategoryFiles)
-            {
-                item.IsSelected = true;
-            }
-            UpdateSelectionStatus();
-        }
+            if (_isBusy) return;
 
-        private void ClearSelectionButton_Click(object sender, RoutedEventArgs e)
-        {
-            foreach (var item in _currentCategoryFiles)
+            if (e.Key == Key.F5)
             {
-                item.IsSelected = false;
+                e.Handled = true;
+                await RefreshDevicesAsync();
+                return;
             }
-            UpdateSelectionStatus();
+
+            if (_selectedDevice == null || _selectedDevice.IsLocked) return;
+
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (_currentCategory == CategoryType.Overview)
+                {
+                    SelectCategoryByTag("AllFiles");
+                }
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+                return;
+            }
+
+            if (_currentCategory != CategoryType.Overview)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    if (!string.IsNullOrEmpty(SearchBox.Text))
+                    {
+                        SearchBox.Text = "";
+                    }
+                    else
+                    {
+                        foreach (var item in _currentCategoryFiles) item.IsSelected = false;
+                        FilesDataGrid.UnselectAll();
+                        UpdateSelectionStatus();
+                    }
+                    e.Handled = true;
+                    return;
+                }
+
+                if (SearchBox.IsFocused) return;
+
+                if (e.Key == Key.A && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    foreach (var item in _currentCategoryFiles) item.IsSelected = true;
+                    UpdateSelectionStatus();
+                    e.Handled = true;
+                    return;
+                }
+
+                if (e.Key == Key.Delete)
+                {
+                    var selected = GetEffectiveSelectedFiles();
+                    if (selected.Count > 0)
+                    {
+                        e.Handled = true;
+                        await DeleteFileListAsync(selected);
+                    }
+                }
+            }
         }
 
         private async void ExportButton_Click(object sender, RoutedEventArgs e)
         {
-            var selectedFiles = _currentCategoryFiles.Where(f => f.IsSelected).ToList();
-            if (selectedFiles.Count == 0 && FilesDataGrid.SelectedItems.Count > 0)
-            {
-                selectedFiles = FilesDataGrid.SelectedItems.OfType<AndroidFileItem>().ToList();
-            }
+            if (_isBusy) return;
 
+            var selectedFiles = GetEffectiveSelectedFiles();
             if (selectedFiles.Count == 0)
             {
-                if (_currentCategoryFiles.Count > 0)
+                if (_currentCategoryFiles.Count == 0) return;
+
+                var dlg = new ConfirmDialog(
+                    "Export All",
+                    string.Format("{0} files ({1})",
+                        _currentCategoryFiles.Count,
+                        SizeFormatter.FormatBytes(_currentCategoryFiles.Sum(f => f.SizeBytes))),
+                    "Export",
+                    false);
+                dlg.Owner = this;
+                if (dlg.ShowDialog() == true && dlg.Confirmed)
                 {
-                    var dlg = new ConfirmDialog("Export All",
-                        string.Format("Export all {0} files ({1})?",
-                            _currentCategoryFiles.Count, SizeFormatter.FormatBytes(_currentCategoryFiles.Sum(f => f.SizeBytes))),
-                        "Export", false);
-                    dlg.Owner = this;
-                    if (dlg.ShowDialog() == true && dlg.Confirmed)
-                    {
-                        selectedFiles = _currentCategoryFiles;
-                    }
-                    else
-                    {
-                        return;
-                    }
+                    selectedFiles = _currentCategoryFiles;
                 }
                 else
                 {
@@ -508,11 +685,11 @@ namespace Pigsty
 
         private async Task ExportFileListAsync(List<AndroidFileItem> filesToExport)
         {
-            if (filesToExport == null || filesToExport.Count == 0) return;
+            if (_isBusy || filesToExport == null || filesToExport.Count == 0) return;
 
             var folderDlg = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "Select destination folder",
+                Description = "Select folder",
                 ShowNewFolderButton = true
             };
 
@@ -522,29 +699,46 @@ namespace Pigsty
             }
 
             string destFolder = folderDlg.SelectedPath;
-            var progressDlg = new ProgressDialog("Exporting...");
+            SetBusy(true);
+            RootLayoutGrid.IsEnabled = false;
+            var progressDlg = new ProgressDialog("Exporting");
             progressDlg.Owner = this;
 
-            var exportTask = _mtpService.ExportFilesAsync(
-                filesToExport,
-                destFolder,
-                (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
-                () => progressDlg.IsCancelled);
+            try
+            {
+                var exportTask = _mtpService.ExportFilesAsync(
+                    filesToExport,
+                    destFolder,
+                    (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
+                    () => progressDlg.IsCancelled);
 
-            progressDlg.Show();
-            int count = await exportTask;
-            progressDlg.Close();
+                progressDlg.Show();
+                var res = await exportTask;
 
-            StatusBarStatusText.Text = string.Format("Exported {0} to {1}", count, destFolder);
+                StatusBarStatusText.Text = res.Cancelled
+                    ? string.Format("Stopped • {0} exported", res.SucceededCount)
+                    : string.Format("Exported {0} • {1}", res.SucceededCount, SizeFormatter.FormatBytes(res.TotalBytes));
+            }
+            catch (Exception ex)
+            {
+                StatusBarStatusText.Text = ex.Message;
+            }
+            finally
+            {
+                try { progressDlg.Close(); } catch { }
+                RootLayoutGrid.IsEnabled = true;
+                SetBusy(false);
+                UpdateActionButtons();
+            }
         }
 
         private async void ImportButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedDevice == null) return;
+            if (_isBusy || _selectedDevice == null || _selectedDevice.IsLocked) return;
 
             var openDlg = new OpenFileDialog
             {
-                Title = "Select files to import",
+                Title = "Import",
                 Multiselect = true,
                 Filter = "All Files (*.*)|*.*|Photos|*.jpg;*.jpeg;*.png;*.webp;*.heic|Videos|*.mp4;*.mkv;*.mov|Audio|*.mp3;*.m4a;*.wav;*.flac|Docs|*.pdf;*.docx;*.xlsx;*.txt|APKs|*.apk;*.xapk"
             };
@@ -559,7 +753,7 @@ namespace Pigsty
 
         private async Task ImportFileListAsync(List<string> filePaths)
         {
-            if (_selectedDevice == null || filePaths == null || filePaths.Count == 0) return;
+            if (_isBusy || _selectedDevice == null || _selectedDevice.IsLocked || filePaths == null || filePaths.Count == 0) return;
 
             string defaultTarget = "Download";
             switch (_currentCategory)
@@ -579,32 +773,46 @@ namespace Pigsty
 
             string targetFolder = importDlg.SelectedTargetFolder;
 
-            var progressDlg = new ProgressDialog("Importing...");
+            SetBusy(true);
+            RootLayoutGrid.IsEnabled = false;
+            var progressDlg = new ProgressDialog("Importing");
             progressDlg.Owner = this;
 
-            var importTask = _mtpService.ImportFilesAsync(
-                _selectedDevice,
-                filePaths,
-                targetFolder,
-                (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
-                () => progressDlg.IsCancelled);
+            try
+            {
+                var importTask = _mtpService.ImportFilesAsync(
+                    _selectedDevice,
+                    filePaths,
+                    targetFolder,
+                    (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
+                    () => progressDlg.IsCancelled);
 
-            progressDlg.Show();
-            int importedCount = await importTask;
-            progressDlg.Close();
+                progressDlg.Show();
+                var res = await importTask;
+                try { progressDlg.Close(); } catch { }
 
-            await ScanSelectedDeviceAsync();
-            StatusBarStatusText.Text = string.Format("Imported {0} to {1}", importedCount, targetFolder);
+                await ScanSelectedDeviceInternalAsync();
+                StatusBarStatusText.Text = res.Cancelled
+                    ? string.Format("Stopped • {0} imported", res.SucceededCount)
+                    : string.Format("Imported {0} → {1}", res.SucceededCount, targetFolder);
+            }
+            catch (Exception ex)
+            {
+                StatusBarStatusText.Text = ex.Message;
+            }
+            finally
+            {
+                try { progressDlg.Close(); } catch { }
+                RootLayoutGrid.IsEnabled = true;
+                SetBusy(false);
+                UpdateActionButtons();
+            }
         }
 
         private async void DeleteButton_Click(object sender, RoutedEventArgs e)
         {
-            var selectedFiles = _currentCategoryFiles.Where(f => f.IsSelected).ToList();
-            if (selectedFiles.Count == 0 && FilesDataGrid.SelectedItems.Count > 0)
-            {
-                selectedFiles = FilesDataGrid.SelectedItems.OfType<AndroidFileItem>().ToList();
-            }
-
+            if (_isBusy) return;
+            var selectedFiles = GetEffectiveSelectedFiles();
             if (selectedFiles.Count == 0) return;
 
             await DeleteFileListAsync(selectedFiles);
@@ -612,10 +820,12 @@ namespace Pigsty
 
         private async Task DeleteFileListAsync(List<AndroidFileItem> filesToDelete)
         {
+            if (_isBusy || filesToDelete == null || filesToDelete.Count == 0) return;
+
             var safeFiles = filesToDelete.Where(f => PathSanitizer.IsSafeDeletionTarget(f)).ToList();
             if (safeFiles.Count == 0)
             {
-                StatusBarStatusText.Text = "Protected item cannot be deleted";
+                StatusBarStatusText.Text = "Protected item";
                 return;
             }
 
@@ -630,31 +840,50 @@ namespace Pigsty
                 return;
             }
 
-            var progressDlg = new ProgressDialog("Deleting...");
+            SetBusy(true);
+            RootLayoutGrid.IsEnabled = false;
+            var progressDlg = new ProgressDialog("Deleting");
             progressDlg.Owner = this;
 
-            var deleteTask = _mtpService.DeleteFilesAsync(
-                safeFiles,
-                (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
-                () => progressDlg.IsCancelled);
+            try
+            {
+                var deleteTask = _mtpService.DeleteFilesAsync(
+                    safeFiles,
+                    (curr, tot, item) => progressDlg.UpdateProgress(curr, tot, item),
+                    () => progressDlg.IsCancelled);
 
-            progressDlg.Show();
-            int deletedCount = await deleteTask;
-            progressDlg.Close();
+                progressDlg.Show();
+                var res = await deleteTask;
+                try { progressDlg.Close(); } catch { }
 
-            await ScanSelectedDeviceAsync();
-            StatusBarStatusText.Text = string.Format("Deleted {0} ({1} freed)", deletedCount, SizeFormatter.FormatBytes(totalBytes));
+                await ScanSelectedDeviceInternalAsync();
+                StatusBarStatusText.Text = res.Cancelled
+                    ? string.Format("Stopped • {0} deleted ({1})", res.SucceededCount, SizeFormatter.FormatBytes(res.TotalBytes))
+                    : string.Format("Deleted {0} • {1} freed", res.SucceededCount, SizeFormatter.FormatBytes(res.TotalBytes));
+            }
+            catch (Exception ex)
+            {
+                StatusBarStatusText.Text = ex.Message;
+            }
+            finally
+            {
+                try { progressDlg.Close(); } catch { }
+                RootLayoutGrid.IsEnabled = true;
+                SetBusy(false);
+                UpdateActionButtons();
+            }
         }
 
-        private void CategoryFileListView_DragEnter(object sender, DragEventArgs e)
+        private void Window_DragEnter(object sender, DragEventArgs e)
         {
-            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            bool allow = !_isBusy && _selectedDevice != null && !_selectedDevice.IsLocked && e.Data.GetDataPresent(DataFormats.FileDrop);
+            e.Effects = allow ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = true;
         }
 
-        private async void CategoryFileListView_Drop(object sender, DragEventArgs e)
+        private async void Window_Drop(object sender, DragEventArgs e)
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop) || _selectedDevice == null) return;
+            if (_isBusy || _selectedDevice == null || _selectedDevice.IsLocked || !e.Data.GetDataPresent(DataFormats.FileDrop)) return;
 
             string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (files == null || files.Length == 0) return;
@@ -710,7 +939,7 @@ namespace Pigsty
 
         private async void DeviceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!_isInitialized || _isPopulatingCombo) return;
+            if (!_isInitialized || _isPopulatingCombo || _isBusy) return;
             var selectedItem = DeviceComboBox.SelectedItem as ComboBoxItem;
             if (selectedItem != null && selectedItem.Tag != null)
             {
@@ -718,7 +947,28 @@ namespace Pigsty
                 if (dev != null && dev != _selectedDevice)
                 {
                     _selectedDevice = dev;
-                    await ScanSelectedDeviceAsync();
+                    if (SearchBox != null) SearchBox.Text = "";
+
+                    if (_selectedDevice.IsLocked)
+                    {
+                        _allDiscoveredFiles.Clear();
+                        _currentCategoryFiles.Clear();
+                        UpdateConnectionUI(false, _selectedDevice.Name);
+                        StatusBarStatusText.Text = "Unlock phone • File Transfer";
+                    }
+                    else
+                    {
+                        SetBusy(true);
+                        try
+                        {
+                            UpdateConnectionUI(true, null);
+                            await ScanSelectedDeviceInternalAsync();
+                        }
+                        finally
+                        {
+                            SetBusy(false);
+                        }
+                    }
                 }
             }
         }
@@ -745,11 +995,12 @@ namespace Pigsty
 
         private void AboutButton_Click(object sender, RoutedEventArgs e)
         {
-            string info = "Pigsty v1.0.3\n" +
-                          "Android MTP Storage Manager\n\n" +
-                          "https://github.com/graythalon/pigsty.git";
-
-            MessageBox.Show(this, info, "Pigsty", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                this,
+                "Pigsty v1.0.4\nAndroid MTP Storage Manager\n\nhttps://github.com/graythalon/pigsty",
+                "Pigsty",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
     }
 }

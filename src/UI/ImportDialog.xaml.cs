@@ -12,7 +12,7 @@ namespace Pigsty.UI
         public ImportDialog(int fileCount, string defaultFolder = "Download")
         {
             InitializeComponent();
-            HeaderLabel.Text = string.Format("Import ({0})", fileCount);
+            HeaderLabel.Text = string.Format("Import • {0}", fileCount);
             SelectedTargetFolder = string.IsNullOrEmpty(defaultFolder) ? "Download" : defaultFolder;
 
             foreach (var obj in TargetFolderCombo.Items)
@@ -37,14 +37,9 @@ namespace Pigsty.UI
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
             var selectedItem = TargetFolderCombo.SelectedItem as ComboBoxItem;
-            if (selectedItem != null && selectedItem.Tag != null)
-            {
-                SelectedTargetFolder = selectedItem.Tag.ToString();
-            }
-            else
-            {
-                SelectedTargetFolder = "Download";
-            }
+            SelectedTargetFolder = (selectedItem != null && selectedItem.Tag != null)
+                ? selectedItem.Tag.ToString()
+                : "Download";
 
             IsConfirmed = true;
             DialogResult = true;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Pigsty.Helpers;
 
@@ -36,11 +35,6 @@ namespace Pigsty.Models
         public int OtherCount { get; set; }
         public long OtherSizeBytes { get; set; }
 
-        public string FormattedTotalSize
-        {
-            get { return SizeFormatter.FormatBytes(TotalSizeBytes); }
-        }
-
         public static StorageStats Calculate(IEnumerable<AndroidFileItem> items)
         {
             var stats = new StorageStats();
@@ -48,50 +42,55 @@ namespace Pigsty.Models
 
             foreach (var item in items)
             {
-                if (item.IsFolder) continue;
+                if (item == null || item.IsFolder) continue;
 
+                long sz = item.SizeBytes > 0 ? item.SizeBytes : 0;
                 stats.TotalFileCount++;
-                stats.TotalSizeBytes += item.SizeBytes;
+                stats.TotalSizeBytes += sz;
 
                 if (item.IsLargeFile)
                 {
                     stats.LargeFilesCount++;
-                    stats.LargeFilesSizeBytes += item.SizeBytes;
+                    stats.LargeFilesSizeBytes += sz;
                 }
 
+                // Consistent Downloads smart-view tracking (matches Downloads category filter)
+                if (item.Category == CategoryType.Downloads || FileFormatHelper.IsInDownloadsFolder(item.DirectoryPath))
+                {
+                    stats.DownloadsCount++;
+                    stats.DownloadsSizeBytes += sz;
+                }
+
+                // Mutually exclusive primary buckets for proportional storage bar
                 switch (item.Category)
                 {
                     case CategoryType.Photos:
                         stats.PhotosCount++;
-                        stats.PhotosSizeBytes += item.SizeBytes;
+                        stats.PhotosSizeBytes += sz;
                         break;
                     case CategoryType.Videos:
                         stats.VideosCount++;
-                        stats.VideosSizeBytes += item.SizeBytes;
+                        stats.VideosSizeBytes += sz;
                         break;
                     case CategoryType.Audio:
                         stats.AudioCount++;
-                        stats.AudioSizeBytes += item.SizeBytes;
+                        stats.AudioSizeBytes += sz;
                         break;
                     case CategoryType.Documents:
                         stats.DocumentsCount++;
-                        stats.DocumentsSizeBytes += item.SizeBytes;
+                        stats.DocumentsSizeBytes += sz;
                         break;
                     case CategoryType.Apks:
                         stats.ApksCount++;
-                        stats.ApksSizeBytes += item.SizeBytes;
-                        break;
-                    case CategoryType.Downloads:
-                        stats.DownloadsCount++;
-                        stats.DownloadsSizeBytes += item.SizeBytes;
+                        stats.ApksSizeBytes += sz;
                         break;
                     case CategoryType.Archives:
                         stats.ArchivesCount++;
-                        stats.ArchivesSizeBytes += item.SizeBytes;
+                        stats.ArchivesSizeBytes += sz;
                         break;
                     default:
                         stats.OtherCount++;
-                        stats.OtherSizeBytes += item.SizeBytes;
+                        stats.OtherSizeBytes += sz;
                         break;
                 }
             }

@@ -136,6 +136,10 @@ namespace Pigsty.Models
 
         public List<StorageVolumeInfo> StorageVolumes { get; set; }
         public dynamic RootShellFolder { get; set; }
+        public bool IsLocked
+        {
+            get { return StorageVolumes == null || StorageVolumes.Count == 0; }
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string propName)

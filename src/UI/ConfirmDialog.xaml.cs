@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Pigsty.UI
 {
@@ -13,10 +14,12 @@ namespace Pigsty.UI
             TitleBlock.Text = title;
             MessageBlock.Text = message;
             ConfirmButton.Content = confirmText;
+
             if (!isDanger)
             {
                 ConfirmButton.Style = (Style)FindResource("PrimaryButtonStyle");
-                IconBlock.Text = "↓";
+                IconPath.Data = (Geometry)FindResource("IconExport");
+                IconPath.Fill = (Brush)FindResource("AccentBlueBrush");
             }
         }
 

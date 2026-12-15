@@ -7,9 +7,10 @@
 #>
 
 $ErrorActionPreference = "Stop"
+$Version = "1.0.4"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " Pigsty v1.0.3 - Android Storage Manager Build" -ForegroundColor Cyan
+Write-Host " Pigsty v$Version - Android Storage Manager Build" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # Locate MSBuild
@@ -47,9 +48,9 @@ if (-not (Test-Path $projectPath)) {
     exit 1
 }
 
-# Run build
+# Run clean release build
 Write-Host "Building Pigsty (Release)..." -ForegroundColor Yellow
-& $msbuild $projectPath /p:Configuration=Release /v:minimal /nologo
+& $msbuild $projectPath /t:Rebuild /p:Configuration=Release /v:minimal /nologo
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build failed with exit code $LASTEXITCODE"
@@ -72,22 +73,23 @@ if (Test-Path $sourceExe) {
     Copy-Item $sourceExe (Join-Path $distDir "Pigsty.exe")
     Copy-Item $sourceExe (Join-Path $releaseDir "Pigsty.exe")
 
-    $zipPath = Join-Path $releaseDir "Pigsty-v1.0.0-Windows.zip"
+    $zipName = "Pigsty-v$Version-Windows.zip"
+    $zipPath = Join-Path $releaseDir $zipName
     $ProgressPreference = 'SilentlyContinue'
     Compress-Archive -Path "$releaseDir\Pigsty.exe", (Join-Path $PSScriptRoot "README.md"), (Join-Path $PSScriptRoot "LICENSE"), (Join-Path $PSScriptRoot "install.bat"), (Join-Path $PSScriptRoot "uninstall.bat") -DestinationPath $zipPath
 
     $hashExe = (Get-FileHash "$releaseDir\Pigsty.exe" -Algorithm SHA256).Hash
     $hashZip = (Get-FileHash $zipPath -Algorithm SHA256).Hash
 
-    $checksumContent = "$hashExe *Pigsty.exe`r`n$hashZip *Pigsty-v1.0.0-Windows.zip"
+    $checksumContent = "$hashExe *Pigsty.exe`r`n$hashZip *$zipName"
     Set-Content -Path (Join-Path $releaseDir "SHA256SUMS.txt") -Value $checksumContent
 
-    Write-Host "`n[SUCCESS] Pigsty v1.0.0 build and release packaging complete!" -ForegroundColor Green
+    Write-Host "`n[SUCCESS] Pigsty v$Version build and release packaging complete!" -ForegroundColor Green
     Write-Host "Portable Single Binary: $releaseDir\Pigsty.exe" -ForegroundColor Green
     Write-Host "Release Zip Archive:     $zipPath" -ForegroundColor Green
     Write-Host "Pigsty.exe SHA-256:      $hashExe" -ForegroundColor Yellow
     Write-Host "Zip SHA-256:             $hashZip" -ForegroundColor Yellow
-    Write-Host "Size: $((Get-Item "$releaseDir\Pigsty.exe").Length / 1KB) KB" -ForegroundColor Green
+    Write-Host "Size: $([Math]::Round((Get-Item "$releaseDir\Pigsty.exe").Length / 1KB, 1)) KB" -ForegroundColor Green
 } else {
     Write-Error "Compiled executable not found at $sourceExe"
     exit 1

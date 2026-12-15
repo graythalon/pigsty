@@ -23,6 +23,8 @@ namespace Pigsty.Models
                 {
                     _name = value;
                     OnPropertyChanged("Name");
+                    OnPropertyChanged("Extension");
+                    OnPropertyChanged("IconKey");
                 }
             }
         }
@@ -33,7 +35,7 @@ namespace Pigsty.Models
             {
                 if (string.IsNullOrEmpty(_name)) return "";
                 int idx = _name.LastIndexOf('.');
-                return idx >= 0 ? _name.Substring(idx).ToLowerInvariant() : "";
+                return (idx >= 0 && idx < _name.Length - 1) ? _name.Substring(idx).ToLowerInvariant() : "";
             }
         }
 
@@ -79,7 +81,7 @@ namespace Pigsty.Models
         {
             get
             {
-                if (!_dateModified.HasValue) return "-";
+                if (!_dateModified.HasValue) return "—";
                 return _dateModified.Value.ToString("yyyy-MM-dd HH:mm");
             }
         }
@@ -107,6 +109,7 @@ namespace Pigsty.Models
                     _category = value;
                     OnPropertyChanged("Category");
                     OnPropertyChanged("CategoryName");
+                    OnPropertyChanged("IconBrushKey");
                 }
             }
         }
@@ -120,22 +123,30 @@ namespace Pigsty.Models
                     case CategoryType.Photos: return "Photos";
                     case CategoryType.Videos: return "Videos";
                     case CategoryType.Audio: return "Audio";
-                    case CategoryType.Documents: return "Documents";
+                    case CategoryType.Documents: return "Docs";
                     case CategoryType.Apks: return "APKs";
                     case CategoryType.Downloads: return "Downloads";
                     case CategoryType.Archives: return "Archives";
-                    case CategoryType.LargeFiles: return "Large File";
+                    case CategoryType.LargeFiles: return "Large";
                     default: return "Other";
                 }
             }
         }
 
-        public string IconGlyph
+        public string IconKey
         {
             get
             {
-                if (IsFolder) return "📁";
-                return FileFormatHelper.GetGlyphForExtension(Extension);
+                if (IsFolder) return "IconFolder";
+                return FileFormatHelper.GetIconKeyForExtension(Extension);
+            }
+        }
+
+        public string IconBrushKey
+        {
+            get
+            {
+                return FileFormatHelper.GetBrushKeyForCategory(_category);
             }
         }
 
@@ -167,14 +178,15 @@ namespace Pigsty.Models
                     _isFolder = value;
                     OnPropertyChanged("IsFolder");
                     OnPropertyChanged("FormattedSize");
-                    OnPropertyChanged("IconGlyph");
+                    OnPropertyChanged("IconKey");
                 }
             }
         }
 
-        // Native Shell references for real MTP transfers
+        // Native Shell references for MTP transfers
         public dynamic ShellItem { get; set; }
         public dynamic ParentFolder { get; set; }
+        public string ShellPath { get; set; }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string propName)

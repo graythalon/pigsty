@@ -73,25 +73,32 @@ Automatically indexes and groups your phone's storage into clean, dedicated cate
 
 ```
 +---------------------------------------------------------------------------------------------+
-| 🐽 Pigsty                                            ● [Device v] [↻ Scan] [?]              |
+| Pigsty                                                   ● [Pixel 8 Pro v] [Scan] [?]       |
 +---------------------------------------------------------------------------------------------+
-| Google Pixel 8 Pro  Internal shared storage                      84.2 GB / 128 GB (43.8 GB) |
-| [■ Photos 18.4GB][■ Videos 32.1GB][■ Audio 6.2GB][■ Docs 1.8GB][■ APKs 3.5GB][■ Free 43.8GB] |
+| Pixel 8 Pro  Internal shared storage                             86 GB / 128 GB • 42 GB free|
+| [■■■■ Photos ][■■■ Videos ][■ Audio ][■ Docs ][■ APKs ][■■■■■■ Free                      ]  |
 +-------------------+-------------------------------------------------------------------------+
-| 📊 Overview       | 📸 Photos [120 • 4.2 GB]  [↓ Export][↑ Import][✕ Delete] | [🔍 Filter][Sort v] |
-| 📸 Photos     120 +-------------------------------------------------------------------------+
-| 🎬 Videos      42 | [✓] |    | Name                      | Size    | Date         | Path    |
-| 🎵 Audio       85 |-----+----+---------------------------+---------+--------------+---------|
-| 📄 Docs        19 | [x] | 📷 | PXL_20261024_124500.jpg   | 4.3 MB  | 2026-10-24   | \DCIM   |
-| 📦 APKs         6 | [x] | 📷 | PXL_20261024_141022.jpg   | 5.1 MB  | 2026-10-24   | \DCIM   |
-| 📥 Downloads   34 | [ ] | 📷 | Screenshot_20261025.png   | 1.8 MB  | 2026-10-25   | \Pict.. |
-| 🗃️ Archives     4 | [ ] | 📷 | Sunset_Coast.dng          | 45.0 MB | 2026-10-20   | \DCIM   |
-| ⚠️ Large       11 |                                                                         |
-| 📁 All        310 |                                                                         |
+| Overview          | Photos [120 • 4.2 GB]   [Export] [Import] [Delete]   [Filter] [Name v]  |
+| Photos        120 +-------------------------------------------------------------------------+
+| Videos         42 | [ ] | Icon | Name                     |     Size | Date         | Path  |
+| Audio          85 |-----+------+--------------------------+----------+--------------+-------|
+| Docs           19 | [x] |  IMG | PXL_20261214_124500.jpg  |   4.3 MB | 2026-12-14   | \DCIM |
+| APKs            6 | [x] |  IMG | PXL_20261214_141022.jpg  |   5.1 MB | 2026-12-14   | \DCIM |
+| Downloads      34 | [ ] |  IMG | Screenshot_20261215.png  |   1.8 MB | 2026-12-15   | \Pict |
+| Archives        4 | [ ] |  IMG | Sunset_Coast.dng         |  45.0 MB | 2026-12-10   | \DCIM |
+| Large          11 |                                                                         |
+| All           310 |                                                                         |
 +-------------------+-------------------------------------------------------------------------+
-| 310 items • 58.2 GB                                      2 selected (9.4 MB)         v1.0.3 |
+| 310 files • 58.2 GB                                               2 • 9.4 MB         v1.0.4 |
 +---------------------------------------------------------------------------------------------+
 ```
+
+### Keyboard Shortcuts
+* `F5` — Scan connected USB devices
+* `Ctrl + F` — Focus file filter
+* `Ctrl + A` — Select all files in current category
+* `Delete` — Delete selected files (with confirmation)
+* `Esc` — Clear filter or selection
 
 ---
 
@@ -177,18 +184,21 @@ Pigsty/
     │   ├── StorageCategory.cs  # Category definitions and stats
     │   └── StorageStats.cs     # Aggregate storage calculations
     ├── Services/
-    │   ├── IMtpDeviceService.cs     # Device management interface
-    │   └── ShellMtpDeviceService.cs # Native Windows WPD / MTP service
+    │   ├── IMtpDeviceService.cs     # Device management interface & TransferResult
+    │   ├── NativeShellHelper.cs     # Silent IFileOperation COM delete interop
+    │   └── ShellMtpDeviceService.cs # Native Windows WPD / MTP STA service
     ├── Helpers/
-    │   ├── FileFormatHelper.cs # Extensions & category detection
-    │   ├── PathSanitizer.cs    # Path traversal & deletion safety validation
-    │   ├── SizeFormatter.cs    # Human-readable byte formatting
-    │   └── RelayCommand.cs     # MVVM command helper
+    │   ├── FileFormatHelper.cs      # Extensions, category & vector icon mapping
+    │   ├── PathSanitizer.cs         # Path traversal & deletion safety validation
+    │   ├── ResourceLookupConverter.cs # Fast frozen WPF icon/brush converter
+    │   ├── SizeFormatter.cs         # Locale-safe byte formatting & parsing
+    │   └── WindowChromeHelper.cs    # Native Windows 10/11 dark title bar (DWM)
     ├── UI/
-    │   ├── Styles.xaml         # Modern slate dark theme resources
-    │   ├── ConfirmDialog.xaml  # Deletion confirmation modal
-    │   ├── ProgressDialog.xaml # File transfer progress modal
-    │   └── ImportDialog.xaml   # Destination folder selector modal
+    │   ├── Icons.xaml               # Uniform 24x24 geometric vector icons
+    │   ├── Styles.xaml              # Custom dark slate theme & control templates
+    │   ├── ConfirmDialog.xaml       # Deletion & export confirmation modal
+    │   ├── ProgressDialog.xaml      # Cancellable file transfer progress modal
+    │   └── ImportDialog.xaml        # Destination folder selector modal
     └── Properties/
         └── AssemblyInfo.cs     # Assembly metadata
 ```
