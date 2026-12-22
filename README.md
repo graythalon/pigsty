@@ -1,210 +1,184 @@
-# 🐽 Pigsty - Android Storage Manager for Windows
+# Pigsty - Android Storage Manager for Windows
 
-[![Freeware](https://img.shields.io/badge/License-MIT%20Freeware-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg)]()
-[![No Developer Options](https://img.shields.io/badge/Developer%20Options-Not%20Required-success.svg)]()
-[![Branch: dev](https://img.shields.io/badge/Branch-dev%20%2F%20main-gray.svg)]()
+[![License: MIT](https://img.shields.io/badge/License-MIT%20Freeware-blue.svg)](LICENSE)
+[![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg)]()
+[![Developer Options](https://img.shields.io/badge/Developer%20Options-Not%20Required-10B981.svg)]()
+[![Latest Release](https://img.shields.io/github/v/release/graythalon/pigsty?color=3B82F6)](https://github.com/graythalon/pigsty/releases/latest)
 
-> **Clean, modern Windows freeware to organize, analyze, export, import, and free up Android device storage — 100% without Developer Options or USB Debugging.**
+**Pigsty** is a lightweight, portable Windows freeware app for organizing, inspecting, exporting, importing, and cleaning up Android device storage over USB - with zero Developer Options, zero ADB, and zero installation required.
 
----
-
-## 📌 Why Pigsty?
-
-Managing files on an Android phone from a Windows PC has always been painful:
-
-| The Problem with Windows Explorer | The Problem with ADB | **The Pigsty Solution** |
-| :--- | :--- | :--- |
-| ❌ Extremely slow search & browsing | ❌ Requires enabling "Developer Options" | **Zero developer options required** |
-| ❌ No storage categorization | ❌ Requires typing 7 times on build number | **Instant categorization** (Photos, Videos, Music, Docs, APKs, Downloads) |
-| ❌ Can't find large files eating space | ❌ Requires RSA prompt approval on phone | **Large Files Finder** (>50MB / >100MB) |
-| ❌ Cluttered folder structure (`DCIM`, `WhatsApp`, etc.) | ❌ Requires installing command-line tools | **1-Click Export to PC & Import from PC** |
-| ❌ Often freezes or hangs during file transfers | ❌ Intimidating for normal users | **Modern, calm, non-flashy UI** |
-
-Android devices connected via standard USB use **MTP (Media Transfer Protocol)** through **Windows Portable Devices (WPD)**. **Pigsty** leverages this native protocol directly, giving you complete file management capabilities without needing developer options, adb drivers, or rooting.
+It talks directly to Android phones and tablets over Windows' built-in **MTP / WPD (Windows Portable Devices)** protocol, automatically categorizes files by type, and gives you a calm, restrained dark interface without flashy colors or clutter.
 
 ---
 
-## ✨ Key Features
+## Download
 
-### 1. 🔌 Zero Developer Options / Zero Configuration
-* Simply plug your Android phone or tablet into your Windows PC with a USB cable.
-* Unlock your screen and choose **"File Transfer / MTP"** in the USB notification.
-* Pigsty immediately detects the device and mounts its internal storage and SD card.
+Get the latest standalone single executable from the **[GitHub Releases](https://github.com/graythalon/pigsty/releases/latest)** page:
 
-### 2. 📊 Smart Storage Categorization
-Automatically indexes and groups your phone's storage into clean, dedicated categories:
-* 📸 **Photos & Images**: Camera captures, screenshots, WhatsApp images, wallpapers (`.jpg`, `.png`, `.heic`, `.webp`, `.dng`, `.raw`, `.svg`).
-* 🎬 **Videos & Movies**: Recorded clips, downloaded videos, screen recordings (`.mp4`, `.mkv`, `.mov`, `.3gp`, `.webm`, `.avi`).
-* 🎵 **Music & Audio**: Songs, voice memos, podcasts, ringtones, notifications (`.mp3`, `.m4a`, `.wav`, `.flac`, `.aac`, `.ogg`, `.opus`).
-* 📄 **Documents & PDFs**: Office documents, PDFs, eBooks, spreadsheets (`.pdf`, `.docx`, `.xlsx`, `.pptx`, `.txt`, `.epub`).
-* 📦 **APKs & Installers**: Android package files cluttering your downloads (`.apk`, `.xapk`, `.apks`, `.aab`).
-* 📥 **Downloads**: Consolidated view of all items in your phone's `Download` folder.
-* 🗃️ **Archives**: Compressed ZIP, RAR, 7Z, and TAR archives (`.zip`, `.rar`, `.7z`, `.tar`, `.gz`).
-* ⚠️ **Large Files (> 50 MB)**: Instantly locate the biggest space-hogging files on your device to clean storage fast.
-* 📁 **All Files**: Comprehensive file explorer across the entire phone storage.
+- **`Pigsty.exe`** - Single portable Windows executable (~220 KB). No installer, no admin rights, no external dependencies. Double-click to run.
+- **`Pigsty-v1.0.4-Windows.zip`** - Portable executable bundled with optional `install.bat` / `uninstall.bat` scripts for Start Menu and Desktop shortcuts.
+- **`SHA256SUMS.txt`** - SHA-256 verification hashes for all release binaries.
 
-### 3. 💾 Full File Management
-* **⬇️ Export to PC**: Select one or multiple files (or entire categories) and export them directly to any folder on your Windows PC with real-time transfer progress.
-* **⬆️ Import to Android**: Select files from your PC (or drag and drop) and import them directly to designated folders on your phone (`Download`, `DCIM`, `Pictures`, `Music`, `Documents`).
-* **🗑️ Delete Selected**: Safely remove files directly from the Android device with confirmation dialogs and instant space recovery calculations.
-* **🔍 Instant Search & Filter**: Real-time search by file name, extension, or directory path.
-* **⚡ Sorting**: Sort by Name (A-Z), Size (Largest / Smallest First), or Date Modified (Newest / Oldest First).
-
-### 4. 🛡️ Safe, Secure & Resilient Architecture
-* **Accidental Data Loss Safeguards**: Strict validation prevents deletion of protected Android system folders (`\Android`, `\Android\data`, root storage volumes). Only individual user files can be deleted with explicit confirmation.
-* **Path Traversal & Sanitization**: Automatically sanitizes filenames containing characters valid on Linux/Android but illegal on Windows (`:`, `*`, `?`, `"`, `<`, `>`, `|`), preventing path crashes and corrupted writes.
-* **Duplicate Protection**: Avoids silent overwrites during export by automatically appending safe numbering `(1)`, `(2)`.
-* **MTP Driver Buffer Protection**: Throttles operations and handles Windows Portable Devices buffers to avoid 0x80004005 USB driver lockups.
-* **Graceful Disconnection Recovery**: Unplugging the USB cable during an operation is caught gracefully without crashing the app.
-* **Least-Privilege Execution**: Uses standard user permissions (`asInvoker`) — no administrator privileges required.
-* **Drag & Drop Support**: Drag files directly from your PC into Pigsty to import them to your Android device instantly.
-* **High-DPI PerMonitorV2 Aware**: Crisp rendering on 1080p, 1440p, and 4K displays.
-
-### 5. 🎨 Proper UI Without Flashy Colors
-* Built with a restrained, distraction-free **Modern Slate aesthetic** (`#14161C` background, `#1D2028` panels, `#3B82F6` calm slate blue accent).
-* High-contrast, clean Segoe UI typography with clear hierarchy.
-* Proportional multi-segment storage bar using muted pastel indicators.
-* Zero eye-straining neon colors, zero flashy animations, zero advertisements.
+### Requirements
+- Windows 10 or Windows 11 (64-bit or 32-bit)
+- .NET Framework 4.7.2 or later (included with Windows 10/11)
+- Standard USB data cable (no Android SDK, ADB, or Developer Options needed)
 
 ---
 
-## 🖥️ UI Layout Overview
+## How to Use
 
-```
-+---------------------------------------------------------------------------------------------+
-| Pigsty                                                   ● [Pixel 8 Pro v] [Scan] [?]       |
-+---------------------------------------------------------------------------------------------+
-| Pixel 8 Pro  Internal shared storage                             86 GB / 128 GB • 42 GB free|
-| [■■■■ Photos ][■■■ Videos ][■ Audio ][■ Docs ][■ APKs ][■■■■■■ Free                      ]  |
-+-------------------+-------------------------------------------------------------------------+
-| Overview          | Photos [120 • 4.2 GB]   [Export] [Import] [Delete]   [Filter] [Name v]  |
-| Photos        120 +-------------------------------------------------------------------------+
-| Videos         42 | [ ] | Icon | Name                     |     Size | Date         | Path  |
-| Audio          85 |-----+------+--------------------------+----------+--------------+-------|
-| Docs           19 | [x] |  IMG | PXL_20261214_124500.jpg  |   4.3 MB | 2026-12-14   | \DCIM |
-| APKs            6 | [x] |  IMG | PXL_20261214_141022.jpg  |   5.1 MB | 2026-12-14   | \DCIM |
-| Downloads      34 | [ ] |  IMG | Screenshot_20261215.png  |   1.8 MB | 2026-12-15   | \Pict |
-| Archives        4 | [ ] |  IMG | Sunset_Coast.dng         |  45.0 MB | 2026-12-10   | \DCIM |
-| Large          11 |                                                                         |
-| All           310 |                                                                         |
-+-------------------+-------------------------------------------------------------------------+
-| 310 files • 58.2 GB                                               2 • 9.4 MB         v1.0.4 |
-+---------------------------------------------------------------------------------------------+
-```
+### Step 1 - Connect your Android phone via USB
 
-### Keyboard Shortcuts
-* `F5` — Scan connected USB devices
-* `Ctrl + F` — Focus file filter
-* `Ctrl + A` — Select all files in current category
-* `Delete` — Delete selected files (with confirmation)
-* `Esc` — Clear filter or selection
+1. Download and open `Pigsty.exe`.
+2. Plug your Android device into your PC using a USB data cable.
+3. Unlock your phone screen, swipe down the USB notification, and select **File Transfer (MTP)**.
+4. Click **Scan** (or press `F5`). If your phone is plugged in while still locked, Pigsty will prompt you to unlock it and enable File Transfer.
+
+![Step 1 - Connect Android via USB and select File Transfer (MTP)](docs/images/01-connect.png)
 
 ---
 
-## 🚀 Getting Started
+### Step 2 - Review categorized storage on the Overview dashboard
 
-### Prerequisites
-* Windows 10 or Windows 11 (64-bit or 32-bit).
-* Standard Android USB cable (USB-C or Micro-USB).
-* *.NET Framework 4.7.2 or higher* (pre-installed on almost all Windows 10/11 machines).
-* **NO Android SDK, NO ADB, and NO Developer Options required!**
+Once connected, Pigsty indexes your device storage and presents a clear overview:
 
-### Running the Single Portable Executable (No Install Required)
-Pigsty is a 100% portable, standalone freeware app. Simply download and double-click:
-```
-release\Pigsty.exe
-```
-No installation, no registry pollution, no admin rights, and no dependencies needed. You can run it directly from your Downloads folder, Desktop, or a USB thumb drive.
+- **Proportional Storage Bar (1):** Displays used vs. free space across file categories. Hover over any colored segment to view its exact size.
+- **Category Sidebar (2):** Quickly switch between Overview, Photos, Videos, Audio, Docs, APKs, Downloads, Archives, Large (> 50 MB), and All files.
+- **Summary Cards (3):** Click **Media**, **APKs**, **Large**, or **Downloads** to jump directly to that category.
+- **Largest Files (4):** Lists the top 10 largest files taking up space on your phone. Right-click any row to export, delete, or copy its path.
 
-### Optional 1-Click Installation (If You Prefer an Installed App)
-If you prefer a permanent Desktop shortcut, Start Menu entry, and Windows Settings integration:
-* Run `install.bat` — copies Pigsty to your local user app directory and creates shortcuts.
-* Run `uninstall.bat` — cleanly uninstalls shortcuts and local files at any time.
+![Step 2 - Inspect categorized storage usage and biggest files on the Overview dashboard](docs/images/02-overview.png)
 
 ---
 
-## 🛠️ Building from Source
+### Step 3 - Browse, filter, export, import, and delete files
 
-Pigsty requires zero external NuGet packages or third-party dependencies. It builds using the native Microsoft Build Engine included with the Windows .NET Framework.
+Open any category from the sidebar to manage individual or batched files:
 
-### Option 1: Using PowerShell
+- **Multi-Select (1):** Check rows individually, use the tri-state header checkbox, or press `Ctrl+A` to select all visible items.
+- **Export & Import (2):** Click **Export** to copy selected files to a PC folder, or click **Import** (or drag and drop files anywhere onto the Pigsty window) to send files from your PC to your phone.
+- **Safe Delete (3):** Click **Delete** (or press `Delete`) to permanently free up space on the phone after explicit confirmation.
+- **Filter & Sort (4):** Press `Ctrl+F` to filter instantly by file name or folder path, or sort by Name, Size, or Date (either from the dropdown or by clicking any column header).
+
+![Step 3 - Filter, select, export to PC, import from PC, or safely delete files](docs/images/03-manage-files.png)
+
+---
+
+### Step 4 - Choose folders, monitor progress, and delete safely
+
+Every transfer and deletion is handled through clean, focused dialogs:
+
+- **Import Destination Picker (1):** Choose whether imported files go into `Download`, `DCIM`, `Pictures`, `Movies`, `Music`, or `Documents` (defaults automatically based on your active category).
+- **Cancellable Progress (2):** Watch real-time file-by-file progress and click **Cancel** at any time to stop cleanly.
+- **Safe Delete Guard (3):** Displays the exact file count and total size before removing anything, and strictly blocks protected Android system paths.
+
+![Step 4 - Import destination picker, cancellable progress, and safe delete confirmation](docs/images/04-transfers-safety.png)
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `F5` | Scan connected USB devices |
+| `Ctrl + F` | Focus file filter box |
+| `Ctrl + A` | Select all files in current view |
+| `Delete` | Delete selected files (with confirmation) |
+| `Esc` | Clear filter text or clear selection |
+
+---
+
+## Key Features & Safety
+
+- **Zero Developer Options:** Uses native Windows Portable Devices (MTP / WPD) over USB - no USB Debugging, no ADB drivers, no phone rooting.
+- **Smart Storage Categorization:** Groups storage into Photos, Videos, Audio, Docs, APKs, Downloads, Archives, and Large Files (> 50 MB).
+- **Protected System Folder Guard:** Refuses to delete folders or files inside `\Android\data`, `\Android\obb`, `\system`, `\vendor`, `\boot`, `\recovery`, and similar protected paths.
+- **No Silent Overwrites:** Exports and imports use Windows Shell collision renaming (`FOF_RENAMEONCOLLISION`) and filename sanitization so duplicate or invalid Android filenames never silently overwrite existing PC files.
+- **Silent Batch Deletion:** Uses native Windows `IFileOperation` COM interop so deleting multiple confirmed files does not trigger per-file Explorer popups.
+- **Standard User Permissions (`asInvoker`):** Runs completely unprivileged with High-DPI (`PerMonitorV2`) support and a native Windows 10/11 dark title bar.
+
+---
+
+## Building from Source
+
+Pigsty has zero external NuGet dependencies and compiles directly with the MSBuild included in Windows .NET Framework:
+
 ```powershell
 .\build.ps1
 ```
 
-### Option 2: Using Command Prompt / Batch
+Or using Command Prompt:
+
 ```cmd
 build.bat
 ```
 
-### Output
-The compiled standalone executable and verified checksum are generated at:
-```
-release\
-├── Pigsty.exe          # Single portable Windows freeware binary (~120 KB)
-└── SHA256SUMS.txt      # Cryptographic SHA-256 integrity hash
-```
+Output artifacts are written to `release/`:
+- `release/Pigsty.exe` - Single portable executable
+- `release/Pigsty-v1.0.4-Windows.zip` - Bundled release archive
+- `release/SHA256SUMS.txt` - SHA-256 checksums
 
 ---
 
-## 🌿 Git Branch Workflow
+## Git Branches
 
-This repository follows a clean, professional Git branching strategy:
-
-* **`main`**: Production-ready, stable releases. Contains verified, release-grade freeware code.
-* **`dev`**: Active development branch. New features, UI improvements, and optimizations are developed here before merging into `main`.
+- **`main`** - Stable, tagged production releases.
+- **`dev`** - Active development branch merged into `main` for each release.
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
-```
+```text
 Pigsty/
-├── .gitignore               # Git ignore rules for build artifacts
-├── LICENSE                  # MIT Open Source Freeware License
-├── README.md                # Comprehensive documentation
-├── build.bat                # 1-Click batch build script
-├── build.ps1                # PowerShell build and packaging script
-├── install.bat              # Optional 1-click desktop & start menu installer
-├── uninstall.bat            # Clean 1-click uninstaller
-├── release/                 # Standalone release output
-│   ├── Pigsty.exe           # Single portable Windows freeware binary (~120 KB)
-│   └── SHA256SUMS.txt       # Cryptographic SHA-256 integrity checksum
-└── src/                     # C# / WPF Source Code
-    ├── Pigsty.csproj        # MSBuild project file
-    ├── app.manifest         # High-DPI & Windows 10/11 security manifest
-    ├── App.xaml             # Application definitions
-    ├── App.xaml.cs          # Application entry point
-    ├── MainWindow.xaml      # Main user interface
-    ├── MainWindow.xaml.cs   # Core UI, drag-drop, & file operations
+├── LICENSE
+├── README.md
+├── build.bat
+├── build.ps1
+├── install.bat
+├── uninstall.bat
+├── docs/
+│   └── images/
+│       ├── 01-connect.png
+│       ├── 02-overview.png
+│       ├── 03-manage-files.png
+│       └── 04-transfers-safety.png
+├── release/
+│   ├── Pigsty.exe
+│   ├── Pigsty-v1.0.4-Windows.zip
+│   └── SHA256SUMS.txt
+└── src/
+    ├── Pigsty.csproj
+    ├── app.ico
+    ├── app.manifest
+    ├── App.xaml / App.xaml.cs
+    ├── MainWindow.xaml / MainWindow.xaml.cs
     ├── Models/
-    │   ├── AndroidDevice.cs    # Device and volume model
-    │   ├── AndroidFileItem.cs  # File item and metadata model
-    │   ├── StorageCategory.cs  # Category definitions and stats
-    │   └── StorageStats.cs     # Aggregate storage calculations
+    │   ├── AndroidDevice.cs
+    │   ├── AndroidFileItem.cs
+    │   ├── StorageCategory.cs
+    │   └── StorageStats.cs
     ├── Services/
-    │   ├── IMtpDeviceService.cs     # Device management interface & TransferResult
-    │   ├── NativeShellHelper.cs     # Silent IFileOperation COM delete interop
-    │   └── ShellMtpDeviceService.cs # Native Windows WPD / MTP STA service
+    │   ├── IMtpDeviceService.cs
+    │   ├── NativeShellHelper.cs
+    │   └── ShellMtpDeviceService.cs
     ├── Helpers/
-    │   ├── FileFormatHelper.cs      # Extensions, category & vector icon mapping
-    │   ├── PathSanitizer.cs         # Path traversal & deletion safety validation
-    │   ├── ResourceLookupConverter.cs # Fast frozen WPF icon/brush converter
-    │   ├── SizeFormatter.cs         # Locale-safe byte formatting & parsing
-    │   └── WindowChromeHelper.cs    # Native Windows 10/11 dark title bar (DWM)
-    ├── UI/
-    │   ├── Icons.xaml               # Uniform 24x24 geometric vector icons
-    │   ├── Styles.xaml              # Custom dark slate theme & control templates
-    │   ├── ConfirmDialog.xaml       # Deletion & export confirmation modal
-    │   ├── ProgressDialog.xaml      # Cancellable file transfer progress modal
-    │   └── ImportDialog.xaml        # Destination folder selector modal
-    └── Properties/
-        └── AssemblyInfo.cs     # Assembly metadata
+    │   ├── FileFormatHelper.cs
+    │   ├── PathSanitizer.cs
+    │   ├── ResourceLookupConverter.cs
+    │   ├── SizeFormatter.cs
+    │   └── WindowChromeHelper.cs
+    └── UI/
+        ├── Icons.xaml
+        ├── Styles.xaml
+        ├── ConfirmDialog.xaml / .cs
+        ├── ImportDialog.xaml / .cs
+        └── ProgressDialog.xaml / .cs
 ```
 
 ---
 
-## 📄 License
+## License
 
-This project is licensed under the **MIT License** — a free and open-source software license. You are free to use, modify, distribute, and integrate it without restrictions. See the [LICENSE](LICENSE) file for details.
+Licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
